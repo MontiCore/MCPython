@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by git blame and GitHub's blame view.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Apply the SE code style (Spotless) to all files
+e070775d752d03d32a9b65560120bb05d7632648
