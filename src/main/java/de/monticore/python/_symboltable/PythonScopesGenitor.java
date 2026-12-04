@@ -13,7 +13,6 @@ import de.se_rwth.commons.logging.Log;
 
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Optional;
 
 public class PythonScopesGenitor extends PythonScopesGenitorTOP {
   
@@ -45,10 +44,12 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
   public void visit(de.monticore.python._ast.ASTVariableDeclaration node) {
     if (getCurrentScope().isPresent()) {
       IPythonScope scope = getCurrentScope().get();
-      Optional<VariableSymbol> variableSymbolOptional = scope.resolveVariable(node.getName());
-      if (variableSymbolOptional.isPresent()) {
-        node.setSymbol(variableSymbolOptional.get());
-        node.setEnclosingScope(variableSymbolOptional.get().getEnclosingScope());
+      // resolveVariableMany: the name may already be bound twice (e.g. the same loop variable in
+      // two comprehensions), and the single resolve throws then. Reuse the first symbol.
+      List<VariableSymbol> variableSymbols = scope.resolveVariableMany(node.getName());
+      if (!variableSymbols.isEmpty()) {
+        node.setSymbol(variableSymbols.get(0));
+        node.setEnclosingScope(variableSymbols.get(0).getEnclosingScope());
         initVariableHP1(node.getSymbol());
       }
       else {

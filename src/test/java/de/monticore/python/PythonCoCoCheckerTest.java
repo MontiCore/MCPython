@@ -66,7 +66,10 @@ public class PythonCoCoCheckerTest {
         "type X = int\ntype X = str\nprint(X)\n",
         "@overload\ndef o(a: int): ...\n@overload\ndef o(a: str): ...\no(1)\n",
         "class C:\n    @property\n    def x(self): return 1\n    @x.setter\n    def x(self, v): pass\n",
-        "class K: pass\nclass K: pass\nK()\n");
+        "class K: pass\nclass K: pass\nK()\n",
+        // comprehension variables have no scope of their own, so both x end up in one scope
+        "a = [x for x in foo]\nb = [x for x in bar]\n",
+        "a = [x for x in foo]\nb = [x for x in bar]\nx = 1\n");
     for (String model : models) {
       List<Finding> findings = assertDoesNotThrow(() -> runNameExistsCocoOnString(model), model);
       List<String> names = List.of(" e ", " q ", " X ", " o ", " x ", " K ");

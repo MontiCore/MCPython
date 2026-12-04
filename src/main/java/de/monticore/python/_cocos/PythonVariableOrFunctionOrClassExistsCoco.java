@@ -21,10 +21,11 @@ public class PythonVariableOrFunctionOrClassExistsCoco implements
     
     String name = node.getName();
     // Also names from "except E as e" / "case ... as y" and type aliases ("type X = int").
-    // resolve...Many, because valid Python can bind a function, class or alias name more than once
-    // (@overload, @property with @x.setter, nested excepts, "case (A() as q) | (B() as q)", a
-    // redefined type alias), and the single resolve throws then.
-    boolean exists = s.resolveVariable(name).isPresent() || !s.resolveFunctionMany(name).isEmpty();
+    // resolve...Many, because valid Python can bind a name more than once (the same loop variable
+    // in two comprehensions, @overload, @property with @x.setter, nested excepts,
+    // "case (A() as q) | (B() as q)", a redefined type alias), and the single resolve throws then.
+    boolean exists = !s.resolveVariableMany(name).isEmpty();
+    exists = exists || !s.resolveFunctionMany(name).isEmpty();
     exists = exists || !s.resolvePythonClassMany(name).isEmpty();
     exists = exists || !s.resolveAliasMany(name).isEmpty();
     exists = exists || !s.resolveTypeRuleStatementMany(name).isEmpty();
