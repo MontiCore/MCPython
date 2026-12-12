@@ -110,8 +110,8 @@ grammar Python extends  PythonBasis {
                                                         StatementBlock ;
 
   //Behaviour statements
-  ReturnStatement implements Statement = "return" (Expression || ",")* ","? STATEMENT_END;
-  YieldStatement implements Statement = "yield" (Expression || ",")* ","? STATEMENT_END;
+  ReturnStatement implements Statement = "return" (Expression || ",")* trailingComma:","? STATEMENT_END;
+  YieldStatement implements Statement = "yield" (Expression || ",")* trailingComma:","? STATEMENT_END;
   YieldFromStatement implements Statement = "yield" "from" Expression STATEMENT_END; //PEP380
   RaiseStatement implements Statement,ClassStatement = "raise" (Expression ("from" Name)?)? STATEMENT_END;
 
