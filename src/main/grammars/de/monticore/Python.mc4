@@ -30,7 +30,7 @@ grammar Python extends  PythonBasis {
           )
       STATEMENT_END;
 
-  ModuleList = star:"*" | ((ModuleWithOptionalAlias || ",")+ ","?);
+  ModuleList = star:"*" | ((ModuleWithOptionalAlias || ",")+ trailingComma:","?);
 
   ModuleWithOptionalAlias = name:PyQualifiedName ("as" alias:Name)?;
 

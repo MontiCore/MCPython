@@ -208,7 +208,7 @@ grammar PythonBasis extends MultilineString,
   ForControl = ForList "in" ForIterable;
 
   interface ForDecomposition;
-  ForList = (ForDecomposition || ",")+ ","?;
+  ForList = (ForDecomposition || ",")+ trailingComma:","?;
   ForVariable implements Variable, ForDecomposition = Name;
   ForDecompositionParenthesis implements ForDecomposition = "(" ForList? ")";
   ForDecompositionBrackets implements ForDecomposition = "[" ForList? "]";

@@ -78,8 +78,11 @@ public class PrettyPrinterTest {
    */
   static Stream<Arguments> printedCode() {
     return Stream.of(
-        // was printed as "from import logging,"
+        // was printed as "from import logging,", then as "import logging,", which is not valid Python
         arguments(named("import: without from", "import logging\n"), "from", false),
+        arguments(named("import: no trailing comma", "import logging\n"), "logging,", false),
+        arguments(named("import: no trailing comma of several modules", "import os, sys\n"),
+            "sys,", false),
         // was printed as "(1+z,)": an expression in parentheses is parsed as a TupleLiteral
         arguments(named("parentheses: no tuple", "x = y * (1 + z)\n"), "1+z,", false),
         arguments(named("tuple: keeps the comma of one element", "x = y * (1 + z,)\n"), "1+z,",
@@ -99,6 +102,11 @@ public class PrettyPrinterTest {
         // was printed as "for p,in prices:", which unpacks one-element tuples
         arguments(named("for: no tuple of the variables",
             "for p in prices:\n" + "    total = total + p\n"), "p,in", false),
+        // a trailing comma unpacks one-element tuples, it must be kept
+        arguments(named("for: keeps the tuple of the variables",
+            "for p, in pairs:\n" + "    total = total + p\n"), "p,in", true),
+        arguments(named("for: no trailing comma of several variables",
+            "for a, b in pairs:\n" + "    total = total + b\n"), "b,in", false),
         // was printed as "[p for _,p,in items,]", which is not valid Python
         arguments(named("comprehension: no tuple of the variables", "x = [p for _, p in items]\n"),
             "p,in", false),
