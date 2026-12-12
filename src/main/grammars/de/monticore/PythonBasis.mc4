@@ -96,7 +96,9 @@ grammar PythonBasis extends MultilineString,
 
   //Literals for Datastructures
   ArrayLiteral implements Literal = "[" (VariableInit || ",")* ","? "]" ;
-  TupleLiteral implements Literal = "(" (VariableInit || ",")* ","? ")" ;
+  TupleLiteral implements Literal = "(" ")"
+                                  | "(" VariableInit "," ")"
+                                  | "(" VariableInit ("," VariableInit)+ ","? ")" ;
   DictLiteral implements Literal = "{" (DictEntry || ",")* ","? "}" ;
   SetLiteral implements Literal = "{" (Expression || ",")* ","? "}" ;
 

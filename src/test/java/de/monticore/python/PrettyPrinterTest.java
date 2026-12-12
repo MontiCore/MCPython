@@ -82,6 +82,10 @@ public class PrettyPrinterTest {
         arguments(named("import: without from", "import logging\n"), "from", false),
         // was printed as "(1+z,)": an expression in parentheses is parsed as a TupleLiteral
         arguments(named("parentheses: no tuple", "x = y * (1 + z)\n"), "1+z,", false),
+        arguments(named("tuple: keeps the comma of one element", "x = y * (1 + z,)\n"), "1+z,",
+            true),
+        arguments(named("tuple: no comma in an empty one", "x = ()\n"), "(,)", false),
+        arguments(named("tuple: two elements", "x = (1, 2)\n"), "(1,2", true),
         // was printed as "return x*2,"
         arguments(named("return: no tuple", "def f(x):\n" + "    return x * 2\n"), "x*2,", false),
         arguments(named("return: keeps the tuple", "def f(x):\n" + "    return x * 2,\n"), "x*2,",

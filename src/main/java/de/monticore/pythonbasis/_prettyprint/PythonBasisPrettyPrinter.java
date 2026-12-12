@@ -119,4 +119,31 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
   }
 
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTTupleLiteral node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print("(");
+    List<ASTVariableInit> elements = node.getVariableInitList();
+    for (int i = 0; i < elements.size(); i++) {
+      if (i > 0) {
+        getPrinter().stripTrailing();
+        getPrinter().print(",");
+      }
+      elements.get(i).accept(getTraverser());
+    }
+    // a tuple with one element needs a comma, (x) is an expression in parentheses
+    if (elements.size() == 1) {
+      getPrinter().stripTrailing();
+      getPrinter().print(",");
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print(")");
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+
 }
