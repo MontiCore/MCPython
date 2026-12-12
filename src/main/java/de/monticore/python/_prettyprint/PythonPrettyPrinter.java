@@ -9,6 +9,7 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
     super(printer, printComments);
   }
 
+  @Override
   public void handle(de.monticore.python._ast.ASTImportStatement node) {
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
@@ -21,7 +22,7 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
           getPrinter().print(n + " ");
         });
 
-        if (node.isPresentModule()) { // opt: 0 req: 1 #if o: / r:module
+        if (node.isPresentModule()) {
           node.getModule().accept(getTraverser());
         }
       }
