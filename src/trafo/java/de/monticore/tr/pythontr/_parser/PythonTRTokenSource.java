@@ -19,12 +19,17 @@ import java.util.Queue;
  * <li>the indentation outside of brackets opens and closes blocks (BLOCK_START, BLOCK_END), and</li>
  * <li>statements end with a ';' (STATEMENT_END), which may be omitted in Python code.</li>
  * </ul>
+ * The ';' becomes the statement end the PythonPreprocessor inserts at a line end ('⁏'), as
+ * the patterns compare the token with the one of the model.
  * A line end does not end a statement: patterns like {@code [[ print($m); :- ]]} or
  * {@code not [[ $x = 1; ]]} decide themselves whether they end with a statement.
  * Rule parts in braces (where, assign, do, undo) are not changed.
  */
 public class PythonTRTokenSource implements TokenSource {
-  
+
+  // the statement end the PythonPreprocessor inserts at a line end
+  protected static final String STATEMENT_END = "⁏";
+
   protected final Lexer delegate;
   
   protected final Queue<Token> pending = new ArrayDeque<>();
@@ -104,9 +109,11 @@ public class PythonTRTokenSource implements TokenSource {
         break;
       case PythonTRAntlrLexer.SEMI:
         if (bracketDepth == 0) {
-          // a statement end of the Python code
+          // a statement end of the Python code, with the text of the statement end at a line end
+          // (cf. PythonPreprocessor.STATEMENT_END)
           CommonToken statementEnd = new CommonToken(token);
           statementEnd.setType(PythonTRAntlrLexer.LexTFSTATEMENT_END);
+          statementEnd.setText(STATEMENT_END);
           token = statementEnd;
         }
         break;
