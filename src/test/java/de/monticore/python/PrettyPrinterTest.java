@@ -23,7 +23,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 @TestWithMCLanguage(PythonMill.class)
 public class PrettyPrinterTest {
-
+  
   @Test
   public void testPrettyPrinterDoesNotCrash() throws IOException {
     ASTPythonScript ast = PythonMill.parser().parse("src/test/resources/samples/speed_camera.py")
@@ -31,7 +31,7 @@ public class PrettyPrinterTest {
     String prettyPrinted = PythonMill.prettyPrint(ast, true);
     assertNotNull(prettyPrinted);
   }
-
+  
   @Test
   public void testPrettyPrintTryExcept() {
     assertPrettyPrint("""
@@ -44,7 +44,7 @@ public class PrettyPrinterTest {
             pass
         """);
   }
-
+  
   @Test
   public void testPrettyPrintMatch() {
     assertPrettyPrint("""
@@ -56,7 +56,7 @@ public class PrettyPrinterTest {
             case _: pass
         """);
   }
-
+  
   @Test
   public void testPrettyPrintStrings() {
     assertPrettyPrint("""
@@ -67,12 +67,12 @@ public class PrettyPrinterTest {
         x = f\"""a {b}
         c\"""
         """, printed -> {
-          assertTrue(printed.contains("f'ab' in y"), printed);
-          assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
-          return true;
-        });
+      assertTrue(printed.contains("f'ab' in y"), printed);
+      assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
+      return true;
+    });
   }
-
+  
   // the comma after an assignment is only printed if it was in the source
   @Test
   public void testPrettyPrintAssignmentTrailingComma() {
@@ -83,17 +83,17 @@ public class PrettyPrinterTest {
         b = 1,
         z: int = 1
         """, printed -> {
-          assertFalse(printed.contains(",,"), printed);
-          assertFalse(printed.contains(",)"), printed);
-          assertTrue(printed.contains("x=1 "), printed);
-          assertTrue(printed.contains("a.y=1,"), printed);
-          // `b = 1,` is a MultiVariableDeclaration, which keeps the trailing comma as well
-          assertTrue(withoutWhitespace(printed).contains("b=1,"), printed);
-          assertTrue(printed.contains("z:int=1 "), printed);
-          return true;
-        });
+      assertFalse(printed.contains(",,"), printed);
+      assertFalse(printed.contains(",)"), printed);
+      assertTrue(printed.contains("x=1 "), printed);
+      assertTrue(printed.contains("a.y=1,"), printed);
+      // `b = 1,` is a MultiVariableDeclaration, which keeps the trailing comma as well
+      assertTrue(withoutWhitespace(printed).contains("b=1,"), printed);
+      assertTrue(printed.contains("z:int=1 "), printed);
+      return true;
+    });
   }
-
+  
   /**
    * Statements that were pretty printed as invalid Python or with a different meaning (found with
    * the transformation language), mostly because of a comma: a trailing comma makes a tuple, e.g.,
@@ -101,6 +101,7 @@ public class PrettyPrinterTest {
    * code is checked as well: whether it contains the code (without whitespace) or not.
    */
   static Stream<Arguments> printedCode() {
+    // @formatter:off (one case per line, the formatter would join them)
     return Stream.of(
         // was printed as "from import logging,", then as "import logging,", which is not valid Python
         arguments(named("import: without from", "import logging\n"), "from", false),
@@ -225,8 +226,9 @@ public class PrettyPrinterTest {
                 case (a,):
                     pass
             """), "(a,)", true));
+    // @formatter:on
   }
-
+  
   @ParameterizedTest(name = "{0}")
   @MethodSource("printedCode")
   public void testPrettyPrintCode(String model, String code, boolean contained) {
@@ -235,11 +237,11 @@ public class PrettyPrinterTest {
       return true;
     });
   }
-
+  
   protected void assertPrettyPrint(String model) {
     assertPrettyPrint(model, printed -> true);
   }
-
+  
   /**
    * Parses the model, pretty prints it, parses the printed model and compares the ASTs
    * (PrettyPrinterTester), and checks the printed model. The empty statements at the end of a
@@ -248,11 +250,11 @@ public class PrettyPrinterTest {
    */
   protected void assertPrettyPrint(String model, Predicate<String> check) {
     PythonParser parser = PythonMill.parser();
-    testPrettyPrinter(model, parser,
-        m -> parser.parse_String(m).map(PrettyPrinterTest::withoutTrailingEmptyStatements),
-        ast -> PythonMill.prettyPrint(ast, true), check);
+    testPrettyPrinter(model, parser, m -> parser.parse_String(m).map(
+        PrettyPrinterTest::withoutTrailingEmptyStatements), ast -> PythonMill.prettyPrint(ast,
+            true), check);
   }
-
+  
   protected static ASTPythonScript withoutTrailingEmptyStatements(ASTPythonScript script) {
     List<ASTStatement> statements = script.getStatementList();
     while (!statements.isEmpty() && statements.getLast() instanceof ASTEmptyStatement) {
@@ -260,9 +262,9 @@ public class PrettyPrinterTest {
     }
     return script;
   }
-
+  
   protected static String withoutWhitespace(String printed) {
     return printed.replaceAll("\\s", "");
   }
-
+  
 }

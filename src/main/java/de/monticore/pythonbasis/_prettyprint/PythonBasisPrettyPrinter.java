@@ -9,12 +9,12 @@ import java.util.List;
 
 // Generated code that was fixed manually, reoved generated comments.
 public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
-
+  
   public PythonBasisPrettyPrinter(de.monticore.prettyprint.IndentPrinter printer,
       boolean printComments) {
     super(printer, printComments);
   }
-
+  
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringPython node) {
     if (this.isPrintComments()) {
@@ -28,13 +28,13 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
     else if (node.isPresentChar()) {
       getPrinter().print("f\'" + node.getChar() + "\'" + " ");
-
+      
     }
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
   }
-
+  
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTStringLiteralPython node) {
     if (this.isPrintComments()) {
@@ -42,17 +42,17 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
     boolean hasSource = hasSource(node);
     if (hasSource) {
-
+      
       if (node.isPresentStringModifier()) {
         node.getStringModifier().accept(getTraverser());
       }
       if (node.isPresentSourceStrPy()) {
         getPrinter().print("\'" + node.getSourceStrPy() + "\'" + " ");
-
+        
       }
       else if (node.isPresentSourceStr()) {
         getPrinter().print("\"" + node.getSourceStr() + "\"" + " ");
-
+        
       }
       else if (node.isPresentSourceChar()) {
         getPrinter().print("\'" + node.getSourceChar() + "\'" + " ");
@@ -60,18 +60,18 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
     else if (node.isPresentFsource() && !(node.isPresentStringModifier() || hasSource)) {
       node.getFsource().accept(getTraverser());
-
+      
     }
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
-
+    
   }
-
+  
   private boolean hasSource(ASTStringLiteralPython node) {
     return node.isPresentSourceStrPy() || node.isPresentSourceStr() || node.isPresentSourceChar();
   }
-
+  
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTArguments node) {
     if (this.isPrintComments()) {
@@ -80,7 +80,7 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     Iterator<ASTArgument> iter_argument = node.getArgumentList().iterator();
     getPrinter().stripTrailing();
     getPrinter().print("(");
-
+    
     if (iter_argument.hasNext()) {
       iter_argument.next().accept(getTraverser());
       while (iter_argument.hasNext()) {
@@ -94,9 +94,9 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
-
+    
   }
-
+  
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTArrayLiteral node) {
     if (this.isPrintComments()) {
@@ -118,7 +118,7 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
   }
-
+  
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTTupleLiteral node) {
     if (this.isPrintComments()) {
@@ -145,5 +145,5 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
   }
-
+  
 }
