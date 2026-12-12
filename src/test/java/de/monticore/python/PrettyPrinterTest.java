@@ -150,7 +150,17 @@ public class PrettyPrinterTest {
             + "        pass\n"), "*a", false),
         // was printed as "case*a,:", which captures the rest of the sequence
         arguments(named("case: no star in a sequence pattern", "match x:\n" + "    case a,:\n"
-            + "        pass\n"), "*a", false));
+            + "        pass\n"), "*a", false),
+        // the comma and the star of a sequence pattern must be kept
+        arguments(named("case: keeps the sequence pattern of one pattern", "match x:\n"
+            + "    case a,:\n" + "        pass\n"), "casea,:", true),
+        arguments(named("case: keeps the star", "match x:\n" + "    case *a,:\n"
+            + "        pass\n"), "*a,:", true),
+        arguments(named("case: keeps the star in brackets", "match x:\n"
+            + "    case [a, *rest]:\n" + "        pass\n"), "[a,*rest]", true),
+        // was printed as "case[a,]:", with brackets instead of parentheses
+        arguments(named("case: keeps the parentheses of a sequence pattern", "match x:\n"
+            + "    case (a,):\n" + "        pass\n"), "(a,)", true));
   }
 
   @ParameterizedTest(name = "{0}")

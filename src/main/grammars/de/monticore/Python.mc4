@@ -132,9 +132,9 @@ grammar Python extends  PythonBasis {
   OrPattern = (ClosedPattern|| "|")+;
   ClosedPattern = PyQualifiedName | "(" Pattern ")" | SequencePattern | Expression;
 
-  SequencePattern = ("[" OpenSequencePattern? "]") | ("(" OpenSequencePattern? ")");
-  OpenSequencePattern = (MaybeStarredPattern || ",")+ ","?;
-  MaybeStarredPattern = ("*"? Name) | Pattern;
+  SequencePattern = ("[" OpenSequencePattern? "]") | (paren:"(" OpenSequencePattern? ")");
+  OpenSequencePattern = (MaybeStarredPattern || ",")+ trailingComma:","?;
+  MaybeStarredPattern = (star:"*"? Name) | Pattern;
 
   //Other Statements
   DeleteStatement implements Statement,ClassStatement= "del" (Expression || ",")+ ","? STATEMENT_END;
