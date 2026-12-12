@@ -223,10 +223,10 @@ grammar PythonBasis extends MultilineString,
   interface TypeAnnotation;
   GenericTypeAnnotation     implements TypeAnnotation <100> = TypeAnnotation GenericsAnnotation;
   StringTypeAnnotation      implements TypeAnnotation <100> = StringLiteralPython;
-  TupleTypeAnnotation       implements TypeAnnotation <100> = "(" (TypeAnnotation || ",")+ ","? ")";
+  TupleTypeAnnotation       implements TypeAnnotation <100> = "(" (TypeAnnotation || ",")+ trailingComma:","? ")";
   QualifiedTypeAnnotation   implements TypeAnnotation <200> = type:PyQualifiedName;
   AlternativeTypeAnnotation implements TypeAnnotation <100> = <rightassoc> lhs:TypeAnnotation "|" rhs:TypeAnnotation;
-  CommaTypeAnnotation       implements TypeAnnotation <60> = <rightassoc> lhs:TypeAnnotation "," rhs:TypeAnnotation ","?;
+  CommaTypeAnnotation       implements TypeAnnotation <60> = <rightassoc> lhs:TypeAnnotation "," rhs:TypeAnnotation trailingComma:","?;
   ListTypeAnnotation        implements TypeAnnotation <100> = "[" TypeAnnotation? "]";
   EllipsisTypeAnnotation    implements TypeAnnotation <100> = "...";
   // PEP 646: unpacked TypeVarTuple, e.g. def f(*args: *Ts) or class C[*Ts]
