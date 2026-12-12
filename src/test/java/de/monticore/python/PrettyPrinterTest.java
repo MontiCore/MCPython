@@ -34,20 +34,39 @@ public class PrettyPrinterTest {
 
   @Test
   public void testPrettyPrintTryExcept() {
-    assertPrettyPrint("try:\n" + "    x = 1\n" + "except (ValueError, TypeError) as e:\n"
-        + "    pass\n" + "except KeyError: pass\n" + "finally:\n" + "    pass\n");
+    assertPrettyPrint("""
+        try:
+            x = 1
+        except (ValueError, TypeError) as e:
+            pass
+        except KeyError: pass
+        finally:
+            pass
+        """);
   }
 
   @Test
   public void testPrettyPrintMatch() {
-    assertPrettyPrint("match x:\n" + "    case 1 | 2:\n" + "        pass\n"
-        + "    case [1, 2] as y:\n" + "        pass\n" + "    case _: pass\n");
+    assertPrettyPrint("""
+        match x:
+            case 1 | 2:
+                pass
+            case [1, 2] as y:
+                pass
+            case _: pass
+        """);
   }
 
   @Test
   public void testPrettyPrintStrings() {
-    assertPrettyPrint("x = 'a' in y\n" + "x = f'ab' in y\n" + "x = f'''a {b}\nc'''\n"
-        + "x = f\"\"\"a {b}\nc\"\"\"\n", printed -> {
+    assertPrettyPrint("""
+        x = 'a' in y
+        x = f'ab' in y
+        x = f'''a {b}
+        c'''
+        x = f\"""a {b}
+        c\"""
+        """, printed -> {
           assertTrue(printed.contains("f'ab' in y"), printed);
           assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
           return true;
@@ -57,14 +76,19 @@ public class PrettyPrinterTest {
   // the comma after an assignment is only printed if it was in the source
   @Test
   public void testPrettyPrintAssignmentTrailingComma() {
-    assertPrettyPrint("print(a, sep='', end='x')\n" + "x = 1\n" + "a.y = 1,\n" + "z: int = 1\n",
-        printed -> {
+    assertPrettyPrint("""
+        print(a, sep='', end='x')
+        x = 1
+        a.y = 1,
+        b = 1,
+        z: int = 1
+        """, printed -> {
           assertFalse(printed.contains(",,"), printed);
           assertFalse(printed.contains(",)"), printed);
           assertTrue(printed.contains("x=1 "), printed);
-          // `y = 1,` would be a MultiVariableDeclaration, which has its own optional-comma printer
-          // issue
           assertTrue(printed.contains("a.y=1,"), printed);
+          // `b = 1,` is a MultiVariableDeclaration, which keeps the trailing comma as well
+          assertTrue(withoutWhitespace(printed).contains("b=1,"), printed);
           assertTrue(printed.contains("z:int=1 "), printed);
           return true;
         });
@@ -90,23 +114,39 @@ public class PrettyPrinterTest {
         arguments(named("tuple: no comma in an empty one", "x = ()\n"), "(,)", false),
         arguments(named("tuple: two elements", "x = (1, 2)\n"), "(1,2", true),
         // was printed as "return x*2,"
-        arguments(named("return: no tuple", "def f(x):\n" + "    return x * 2\n"), "x*2,", false),
-        arguments(named("return: keeps the tuple", "def f(x):\n" + "    return x * 2,\n"), "x*2,",
-            true),
+        arguments(named("return: no tuple", """
+            def f(x):
+                return x * 2
+            """), "x*2,", false),
+        arguments(named("return: keeps the tuple", """
+            def f(x):
+                return x * 2,
+            """), "x*2,", true),
         // was printed as "yield x*2,"
-        arguments(named("yield: no tuple", "def f(x):\n" + "    yield x * 2\n"), "x*2,", false),
-        arguments(named("yield: keeps the tuple", "def f(x):\n" + "    yield x * 2,\n"), "x*2,",
-            true),
+        arguments(named("yield: no tuple", """
+            def f(x):
+                yield x * 2
+            """), "x*2,", false),
+        arguments(named("yield: keeps the tuple", """
+            def f(x):
+                yield x * 2,
+            """), "x*2,", true),
         // was printed as "[,]"
         arguments(named("list: no comma in an empty one", "items = []\n"), "[,]", false),
         // was printed as "for p,in prices:", which unpacks one-element tuples
-        arguments(named("for: no tuple of the variables",
-            "for p in prices:\n" + "    total = total + p\n"), "p,in", false),
+        arguments(named("for: no tuple of the variables", """
+            for p in prices:
+                total = total + p
+            """), "p,in", false),
         // a trailing comma unpacks one-element tuples, it must be kept
-        arguments(named("for: keeps the tuple of the variables",
-            "for p, in pairs:\n" + "    total = total + p\n"), "p,in", true),
-        arguments(named("for: no trailing comma of several variables",
-            "for a, b in pairs:\n" + "    total = total + b\n"), "b,in", false),
+        arguments(named("for: keeps the tuple of the variables", """
+            for p, in pairs:
+                total = total + p
+            """), "p,in", true),
+        arguments(named("for: no trailing comma of several variables", """
+            for a, b in pairs:
+                total = total + b
+            """), "b,in", false),
         // was printed as "[p for _,p,in items,]", which is not valid Python
         arguments(named("comprehension: no tuple of the variables", "x = [p for _, p in items]\n"),
             "p,in", false),
@@ -117,13 +157,19 @@ public class PrettyPrinterTest {
         // was printed as "{,}"
         arguments(named("dict: no comma in an empty one", "x = {}\n"), "{,}", false),
         // was printed as "def f(,)"
-        arguments(named("function: no comma without parameters", "def f():\n" + "    pass\n"),
-            "(,)", false),
+        arguments(named("function: no comma without parameters", """
+            def f():
+                pass
+            """), "(,)", false),
         // was printed as "lambda,:0"
         arguments(named("lambda: no comma without parameters", "y = lambda: 0\n"), "lambda,", false),
         // was printed as "def m(,)"
-        arguments(named("method: no comma without parameters", "class C:\n" + "    @staticmethod\n"
-            + "    def m():\n" + "        pass\n"), "(,)", false),
+        arguments(named("method: no comma without parameters", """
+            class C:
+                @staticmethod
+                def m():
+                    pass
+            """), "(,)", false),
         // was printed as "(int,str,,)"
         arguments(named("tuple type: one comma", "x: (int, str) = c\n"), ",,", false),
         // was printed as "dict[str,int,,]"
@@ -146,21 +192,39 @@ public class PrettyPrinterTest {
         arguments(named("assignment: keeps the unpacking", "a, = c\n"), "=c,", false),
         arguments(named("assignment: keeps the comma of the unpacking", "a, = c\n"), "a,=", true),
         // was printed as "case*a,:", a sequence pattern
-        arguments(named("case: no sequence pattern", "match x:\n" + "    case a:\n"
-            + "        pass\n"), "*a", false),
+        arguments(named("case: no sequence pattern", """
+            match x:
+                case a:
+                    pass
+            """), "*a", false),
         // was printed as "case*a,:", which captures the rest of the sequence
-        arguments(named("case: no star in a sequence pattern", "match x:\n" + "    case a,:\n"
-            + "        pass\n"), "*a", false),
+        arguments(named("case: no star in a sequence pattern", """
+            match x:
+                case a,:
+                    pass
+            """), "*a", false),
         // the comma and the star of a sequence pattern must be kept
-        arguments(named("case: keeps the sequence pattern of one pattern", "match x:\n"
-            + "    case a,:\n" + "        pass\n"), "casea,:", true),
-        arguments(named("case: keeps the star", "match x:\n" + "    case *a,:\n"
-            + "        pass\n"), "*a,:", true),
-        arguments(named("case: keeps the star in brackets", "match x:\n"
-            + "    case [a, *rest]:\n" + "        pass\n"), "[a,*rest]", true),
+        arguments(named("case: keeps the sequence pattern of one pattern", """
+            match x:
+                case a,:
+                    pass
+            """), "casea,:", true),
+        arguments(named("case: keeps the star", """
+            match x:
+                case *a,:
+                    pass
+            """), "*a,:", true),
+        arguments(named("case: keeps the star in brackets", """
+            match x:
+                case [a, *rest]:
+                    pass
+            """), "[a,*rest]", true),
         // was printed as "case[a,]:", with brackets instead of parentheses
-        arguments(named("case: keeps the parentheses of a sequence pattern", "match x:\n"
-            + "    case (a,):\n" + "        pass\n"), "(a,)", true));
+        arguments(named("case: keeps the parentheses of a sequence pattern", """
+            match x:
+                case (a,):
+                    pass
+            """), "(a,)", true));
   }
 
   @ParameterizedTest(name = "{0}")
