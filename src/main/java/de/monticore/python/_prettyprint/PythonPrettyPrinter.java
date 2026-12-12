@@ -1,3 +1,4 @@
+/* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._prettyprint;
 
 import de.monticore.prettyprint.IndentPrinter;
@@ -12,7 +13,7 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
     }
-    if ((node.isPresentModuleList() || (node.isPresentParen() && node.isPresentModuleList()))) {
+    if ((node.isPresentModuleList())) {
       if (!node.isEmptyLeadingDots() || node.isPresentModule()) {
         getPrinter().print("from ");
 
