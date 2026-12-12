@@ -4,19 +4,26 @@ package de.monticore.python;
 import de.monticore.python._ast.ASTEmptyStatement;
 import de.monticore.python._ast.ASTPythonScript;
 import de.monticore.python._ast.ASTStatement;
+import de.monticore.python._parser.PythonParser;
 import de.monticore.runtime.junit.TestWithMCLanguage;
-import de.se_rwth.commons.logging.Log;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
+import static de.monticore.runtime.junit.PrettyPrinterTester.testPrettyPrinter;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Named.named;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 @TestWithMCLanguage(PythonMill.class)
 public class PrettyPrinterTest {
-  
+
   @Test
   public void testPrettyPrinterDoesNotCrash() throws IOException {
     ASTPythonScript ast = PythonMill.parser().parse("src/test/resources/samples/speed_camera.py")
@@ -24,108 +31,113 @@ public class PrettyPrinterTest {
     String prettyPrinted = PythonMill.prettyPrint(ast, true);
     assertNotNull(prettyPrinted);
   }
-  
+
   @Test
-  public void testPrettyPrintTryExcept() throws IOException {
-    assertPrettyPrintReparses("try:\n" + "    x = 1\n" + "except (ValueError, TypeError) as e:\n"
+  public void testPrettyPrintTryExcept() {
+    assertPrettyPrint("try:\n" + "    x = 1\n" + "except (ValueError, TypeError) as e:\n"
         + "    pass\n" + "except KeyError: pass\n" + "finally:\n" + "    pass\n");
   }
-  
+
   @Test
-  public void testPrettyPrintMatch() throws IOException {
-    assertPrettyPrintReparses("match x:\n" + "    case 1 | 2:\n" + "        pass\n"
+  public void testPrettyPrintMatch() {
+    assertPrettyPrint("match x:\n" + "    case 1 | 2:\n" + "        pass\n"
         + "    case [1, 2] as y:\n" + "        pass\n" + "    case _: pass\n");
   }
-  
+
   @Test
-  public void testPrettyPrintStrings() throws IOException {
-    String printed = assertPrettyPrintReparses("x = 'a' in y\n" + "x = f'ab' in y\n"
-        + "x = f'''a {b}\nc'''\n" + "x = f\"\"\"a {b}\nc\"\"\"\n");
-    assertTrue(printed.contains("f'ab' in y"), printed);
-    assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
+  public void testPrettyPrintStrings() {
+    assertPrettyPrint("x = 'a' in y\n" + "x = f'ab' in y\n" + "x = f'''a {b}\nc'''\n"
+        + "x = f\"\"\"a {b}\nc\"\"\"\n", printed -> {
+          assertTrue(printed.contains("f'ab' in y"), printed);
+          assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
+          return true;
+        });
   }
-  
+
   // the comma after an assignment is only printed if it was in the source
   @Test
-  public void testPrettyPrintAssignmentTrailingComma() throws IOException {
-    String printed = assertPrettyPrintReparses("print(a, sep='', end='x')\n" + "x = 1\n"
-        + "a.y = 1,\n" + "z: int = 1\n");
-    assertFalse(printed.contains(",,"), printed);
-    assertFalse(printed.contains(",)"), printed);
-    assertTrue(printed.contains("x=1 "), printed);
-    // `y = 1,` would be a MultiVariableDeclaration, which has its own optional-comma printer issue
-    assertTrue(printed.contains("a.y=1,"), printed);
-    assertTrue(printed.contains("z:int=1 "), printed);
+  public void testPrettyPrintAssignmentTrailingComma() {
+    assertPrettyPrint("print(a, sep='', end='x')\n" + "x = 1\n" + "a.y = 1,\n" + "z: int = 1\n",
+        printed -> {
+          assertFalse(printed.contains(",,"), printed);
+          assertFalse(printed.contains(",)"), printed);
+          assertTrue(printed.contains("x=1 "), printed);
+          // `y = 1,` would be a MultiVariableDeclaration, which has its own optional-comma printer
+          // issue
+          assertTrue(printed.contains("a.y=1,"), printed);
+          assertTrue(printed.contains("z:int=1 "), printed);
+          return true;
+        });
   }
-  
-  // The following statements were pretty printed as invalid Python or with a different meaning
-  // (found with the transformation language). The AST does not keep the optional commas, so only
-  // the printed code shows the difference.
-  
-  // was printed as "from import logging,"
-  @Test
-  public void testPrettyPrintImport() throws IOException {
-    String printed = assertPrettyPrintReparses("import logging\n");
-    assertFalse(printed.contains("from"), printed);
+
+  /**
+   * Statements that were pretty printed as invalid Python or with a different meaning (found with
+   * the transformation language), mostly because of a comma: a trailing comma makes a tuple, e.g.,
+   * "return x," returns a tuple. The AST does not keep most of the optional commas, so the printed
+   * code is checked as well: whether it contains the code (without spaces) or not.
+   */
+  static Stream<Arguments> printedCode() {
+    return Stream.of(
+        // was printed as "from import logging,"
+        arguments(named("import: without from", "import logging\n"), "from", false),
+        // was printed as "(1+z,)": an expression in parentheses is parsed as a TupleLiteral
+        arguments(named("parentheses: no tuple", "x = y * (1 + z)\n"), "1+z,", false),
+        // was printed as "return x*2,"
+        arguments(named("return: no tuple", "def f(x):\n" + "    return x * 2\n"), "x*2,", false),
+        arguments(named("return: keeps the tuple", "def f(x):\n" + "    return x * 2,\n"), "x*2,",
+            true),
+        // was printed as "yield x*2,"
+        arguments(named("yield: no tuple", "def f(x):\n" + "    yield x * 2\n"), "x*2,", false),
+        arguments(named("yield: keeps the tuple", "def f(x):\n" + "    yield x * 2,\n"), "x*2,",
+            true),
+        // was printed as "[,]"
+        arguments(named("list: no comma in an empty one", "items = []\n"), "[,]", false),
+        // was printed as "for p,in prices:", which unpacks one-element tuples
+        arguments(named("for: no tuple of the variables",
+            "for p in prices:\n" + "    total = total + p\n"), "p,in", false),
+        // was printed as "[p for _,p,in items,]", which is not valid Python
+        arguments(named("comprehension: no tuple of the variables", "x = [p for _, p in items]\n"),
+            "p,in", false),
+        arguments(named("comprehension: no tuple of the items", "x = [p for _, p in items]\n"),
+            "items,", false));
   }
-  
-  // was printed as "(1+z,)", a tuple: an expression in parentheses is parsed as a TupleLiteral
-  @Test
-  public void testPrettyPrintParenthesizedExpression() throws IOException {
-    String printed = assertPrettyPrintReparses("x = y * (1 + z)\n");
-    assertFalse(printed.contains("1+z,"), printed);
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("printedCode")
+  public void testPrettyPrintCode(String model, String code, boolean contained) {
+    assertPrettyPrint(model, printed -> {
+      assertEquals(contained, withoutSpaces(printed).contains(code), printed);
+      return true;
+    });
   }
-  
-  // was printed as "return x*2,", which returns a tuple
-  @Test
-  public void testPrettyPrintReturn() throws IOException {
-    String printed = assertPrettyPrintReparses("def f(x):\n" + "    return x * 2\n");
-    assertFalse(printed.contains("x*2,"), printed);
+
+  protected void assertPrettyPrint(String model) {
+    assertPrettyPrint(model, printed -> true);
   }
-  
-  // was printed as "[,]"
-  @Test
-  public void testPrettyPrintEmptyList() throws IOException {
-    String printed = assertPrettyPrintReparses("items = []\n");
-    assertFalse(printed.contains("[,]"), printed);
+
+  /**
+   * Parses the model, pretty prints it, parses the printed model and compares the ASTs
+   * (PrettyPrinterTester), and checks the printed model. The empty statements at the end of a
+   * script are not compared: a script ends with one (from the last line end), the pretty printed
+   * one with another one (the pretty printer adds a statement end).
+   */
+  protected void assertPrettyPrint(String model, Predicate<String> check) {
+    PythonParser parser = PythonMill.parser();
+    testPrettyPrinter(model, parser,
+        m -> parser.parse_String(m).map(PrettyPrinterTest::withoutTrailingEmptyStatements),
+        ast -> PythonMill.prettyPrint(ast, true), check);
   }
-  
-  // was printed as "for p,in prices:", which unpacks one-element tuples
-  @Test
-  public void testPrettyPrintForLoop() throws IOException {
-    String printed = assertPrettyPrintReparses("for p in prices:\n" + "    total = total + p\n");
-    assertFalse(printed.contains("p,in"), printed);
-  }
-  
-  // was printed as "[p for _,p,in items,]", which iterates over a tuple containing the items
-  @Test
-  public void testPrettyPrintComprehension() throws IOException {
-    String printed = assertPrettyPrintReparses("x = [p for _, p in items]\n");
-    assertFalse(printed.contains("p,in"), printed);
-    assertFalse(printed.contains("items,"), printed);
-  }
-  
-  // pretty prints the model and checks that the printed code parses to the same AST
-  private String assertPrettyPrintReparses(String model) throws IOException {
-    ASTPythonScript ast = PythonMill.parser().parse_String(model).get();
-    String prettyPrinted = PythonMill.prettyPrint(ast, true);
-    
-    Optional<ASTPythonScript> reparsed = PythonMill.parser().parse_String(prettyPrinted);
-    assertTrue(reparsed.isPresent(), "Pretty printed model does not parse:\n" + prettyPrinted);
-    // a script ends with an empty statement (from the last line end), the pretty printed one with
-    // another one (the pretty printer adds a statement end)
-    removeTrailingEmptyStatements(ast);
-    removeTrailingEmptyStatements(reparsed.get());
-    assertTrue(ast.deepEquals(reparsed.get()),
-        "Pretty printed model has a different AST:\n" + model + "was printed as\n" + prettyPrinted);
-    return prettyPrinted;
-  }
-  
-  private void removeTrailingEmptyStatements(ASTPythonScript script) {
+
+  protected static ASTPythonScript withoutTrailingEmptyStatements(ASTPythonScript script) {
     List<ASTStatement> statements = script.getStatementList();
     while (!statements.isEmpty() && statements.getLast() instanceof ASTEmptyStatement) {
       statements.removeLast();
     }
+    return script;
   }
-  
+
+  protected static String withoutSpaces(String printed) {
+    return printed.replace(" ", "");
+  }
+
 }
