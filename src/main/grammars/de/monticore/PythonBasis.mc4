@@ -180,7 +180,7 @@ grammar PythonBasis extends MultilineString,
       right:Expression trailingComma:[","]?;
 
   UnpackingAssignmentExpression implements Expression <60> = <rightassoc>
-    "(" left:Expression ("," left:Expression)* ","? ")" "="
+    "(" left:Expression ("," left:Expression)* trailingComma:","? ")" "="
     right: Expression;
 
   // 6.3.3 - Slicing

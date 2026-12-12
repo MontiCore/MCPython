@@ -132,6 +132,11 @@ public class PrettyPrinterTest {
         arguments(named("generic type: no tuple", "x: list[int] = c\n"), "int,]", false),
         // was printed as "(a,b,)=c,", which unpacks the tuple (c,)
         arguments(named("unpacking: no tuple of the value", "(a, b) = c\n"), "=c,", false),
+        // a trailing comma of the names unpacks a one-element tuple, it must be kept
+        arguments(named("unpacking: keeps the tuple of one name", "(a,) = c\n"), "(a,)", true),
+        arguments(named("unpacking: no tuple of one name", "(a) = c\n"), "(a,)", false),
+        arguments(named("unpacking: no comma after targets that are not names", "(x.y, z) = c\n"),
+            "z,)", false),
         // was printed as "x,=1,2,", which unpacks the tuple
         arguments(named("assignment: no unpacking of a tuple", "x = 1, 2\n"), "x,=", false),
         // was printed as "x,=1,", which assigns 1 instead of the tuple (1,)
