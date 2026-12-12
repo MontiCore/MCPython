@@ -160,7 +160,7 @@ grammar Python extends  PythonBasis {
   ClassFunctionDeclaration implements FunctionDeclaration, ClassStatement = PyDecorator* async:"async"? "def" Name GenericsAnnotation?
  "(" ClassFunctionParameters ")" ("->" returnType:TypeAnnotation)? ":" StatementBlock;
 
-  ClassFunctionParameters = (FunctionParameter || ",")* ","?;
+  ClassFunctionParameters = (FunctionParameter || ",")* trailingComma:","?;
 
   ClassAttributes implements ClassStatement <300> = VariableDeclaration STATEMENT_END;
 

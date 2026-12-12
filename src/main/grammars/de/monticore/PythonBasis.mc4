@@ -252,7 +252,7 @@ grammar PythonBasis extends MultilineString,
     return String.join(".", getNameList());
   };
 
-  FunctionParameters = (FunctionParameter  || ",")* ","?;
+  FunctionParameters = (FunctionParameter  || ",")* trailingComma:","?;
   interface FunctionParameter;
   SimpleFunctionParameter   implements FunctionParameter, Variable <100> = Name  (":" TypeAnnotation)?;
   OptionalFunctionParameter implements FunctionParameter, Variable <100> = Name  (":" TypeAnnotation)? "=" Expression ;

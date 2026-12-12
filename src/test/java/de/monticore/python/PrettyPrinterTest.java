@@ -119,6 +119,11 @@ public class PrettyPrinterTest {
         // was printed as "def f(,)"
         arguments(named("function: no comma without parameters", "def f():\n" + "    pass\n"),
             "(,)", false),
+        // was printed as "lambda,:0"
+        arguments(named("lambda: no comma without parameters", "y = lambda: 0\n"), "lambda,", false),
+        // was printed as "def m(,)"
+        arguments(named("method: no comma without parameters", "class C:\n" + "    @staticmethod\n"
+            + "    def m():\n" + "        pass\n"), "(,)", false),
         // was printed as "(int,str,,)"
         arguments(named("tuple type: one comma", "x: (int, str) = c\n"), ",,", false),
         // was printed as "dict[str,int,,]"
