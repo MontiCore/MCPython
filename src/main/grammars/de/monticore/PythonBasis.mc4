@@ -99,7 +99,7 @@ grammar PythonBasis extends MultilineString,
   TupleLiteral implements Literal = "(" ")"
                                   | "(" VariableInit "," ")"
                                   | "(" VariableInit ("," VariableInit)+ ","? ")" ;
-  DictLiteral implements Literal = "{" (DictEntry || ",")* ","? "}" ;
+  DictLiteral implements Literal = "{" (DictEntry || ",")* trailingComma:","? "}" ;
   SetLiteral implements Literal = "{" (Expression || ",")* ","? "}" ;
 
   DictEntry = key:VariableInit ":" value:VariableInit | SpreadMappingExpression;
