@@ -98,7 +98,7 @@ grammar Python extends  PythonBasis {
 
   GlobalVariableDeclaration implements Statement,ClassStatement = "global" names:(Name || ",")+ STATEMENT_END;
   NonLocalVariableDeclaration implements Statement,ClassStatement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
-  MultiVariableDeclaration implements Statement,ClassStatement = (Name || ",")+ ","? "=" (Expression || "," )+ ","? STATEMENT_END;
+  MultiVariableDeclaration implements Statement,ClassStatement = (Name || ",")+ namesTrailingComma:","? "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
   ParenMultiVariableDeclaration implements Statement,ClassStatement = "(" (Name || ",")+ namesTrailingComma:","? ")" "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
 
 
