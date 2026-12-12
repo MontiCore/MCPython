@@ -74,7 +74,7 @@ public class PrettyPrinterTest {
    * Statements that were pretty printed as invalid Python or with a different meaning (found with
    * the transformation language), mostly because of a comma: a trailing comma makes a tuple, e.g.,
    * "return x," returns a tuple. The AST does not keep most of the optional commas, so the printed
-   * code is checked as well: whether it contains the code (without spaces) or not.
+   * code is checked as well: whether it contains the code (without whitespace) or not.
    */
   static Stream<Arguments> printedCode() {
     return Stream.of(
@@ -111,14 +111,43 @@ public class PrettyPrinterTest {
         arguments(named("comprehension: no tuple of the variables", "x = [p for _, p in items]\n"),
             "p,in", false),
         arguments(named("comprehension: no tuple of the items", "x = [p for _, p in items]\n"),
-            "items,", false));
+            "items,", false),
+        // the other optional commas (and the optional star of a sequence pattern), checked with the
+        // Python interpreter: printed as invalid Python or with a different meaning
+        // was printed as "{,}"
+        arguments(named("dict: no comma in an empty one", "x = {}\n"), "{,}", false),
+        // was printed as "def f(,)"
+        arguments(named("function: no comma without parameters", "def f():\n" + "    pass\n"),
+            "(,)", false),
+        // was printed as "(int,str,,)"
+        arguments(named("tuple type: one comma", "x: (int, str) = c\n"), ",,", false),
+        // was printed as "dict[str,int,,]"
+        arguments(named("generic type: one comma", "x: dict[str, int] = c\n"), ",,", false),
+        // was printed as "list[int,]", a subscript with a tuple
+        arguments(named("generic type: no tuple", "x: list[int] = c\n"), "int,]", false),
+        // was printed as "(a,b,)=c,", which unpacks the tuple (c,)
+        arguments(named("unpacking: no tuple of the value", "(a, b) = c\n"), "=c,", false),
+        // was printed as "x,=1,2,", which unpacks the tuple
+        arguments(named("assignment: no unpacking of a tuple", "x = 1, 2\n"), "x,=", false),
+        // was printed as "x,=1,", which assigns 1 instead of the tuple (1,)
+        arguments(named("assignment: keeps the tuple", "x = 1,\n"), "x,=", false),
+        arguments(named("assignment: keeps the comma of the tuple", "x = 1,\n"), "=1,", true),
+        // was printed as "a,=c,", which assigns c instead of unpacking it
+        arguments(named("assignment: keeps the unpacking", "a, = c\n"), "=c,", false),
+        arguments(named("assignment: keeps the comma of the unpacking", "a, = c\n"), "a,=", true),
+        // was printed as "case*a,:", a sequence pattern
+        arguments(named("case: no sequence pattern", "match x:\n" + "    case a:\n"
+            + "        pass\n"), "*a", false),
+        // was printed as "case*a,:", which captures the rest of the sequence
+        arguments(named("case: no star in a sequence pattern", "match x:\n" + "    case a,:\n"
+            + "        pass\n"), "*a", false));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("printedCode")
   public void testPrettyPrintCode(String model, String code, boolean contained) {
     assertPrettyPrint(model, printed -> {
-      assertEquals(contained, withoutSpaces(printed).contains(code), printed);
+      assertEquals(contained, withoutWhitespace(printed).contains(code), printed);
       return true;
     });
   }
@@ -148,8 +177,8 @@ public class PrettyPrinterTest {
     return script;
   }
 
-  protected static String withoutSpaces(String printed) {
-    return printed.replace(" ", "");
+  protected static String withoutWhitespace(String printed) {
+    return printed.replaceAll("\\s", "");
   }
 
 }
