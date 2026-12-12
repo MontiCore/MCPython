@@ -233,11 +233,11 @@ grammar PythonBasis extends MultilineString,
   StarredTypeAnnotation     implements TypeAnnotation <100> = "*" TypeAnnotation;
   // call used as an annotation, e.g. def f(x: make_type()) or def g() -> type(None)
   CallTypeAnnotation        implements TypeAnnotation <100> = TypeAnnotation Arguments;
-  ParameterizedGenericTypeAnnotation implements TypeAnnotation <40> = TypeAnnotation "[" (Expression ||",")* ","? "]";
+  ParameterizedGenericTypeAnnotation implements TypeAnnotation <40> = TypeAnnotation "[" (Expression ||",")* trailingComma:","? "]";
 
   /*====================================== Generics ======================================*/
 
-  GenericsAnnotation = "[" Generics? ","? "]";
+  GenericsAnnotation = "[" Generics? trailingComma:","? "]";
   Generics = (Generic || ",")+ ;
   Generic = type:TypeAnnotation (":" TypeAnnotation)?;
 
