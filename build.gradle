@@ -1,7 +1,7 @@
 /* (c) https://github.com/MontiCore/monticore */
 plugins {
   id "java"
-  id "de.monticore.generator" version "$mc_version"
+  id "de.monticore.generator-withtr" version "$mc_version" // also generates the transformation language (DSTL) PythonTR
   id "maven-publish"
   id "com.gradleup.shadow" version "$shadow_plugin_version"
   id 'org.ec4j.editorconfig' version "0.0.3"
@@ -21,6 +21,8 @@ java {
 
 dependencies {
   grammar "de.monticore:monticore-grammar:$mc_version"
+  // the transformation languages of the imported library grammars (for the generated PythonTR grammar)
+  trafoGrammar grammar("de.monticore:monticore-grammar-trafo:$mc_version")
 
   implementation "de.monticore:monticore-runtime:$mc_version"
   implementation "org.jscience:jscience:$jscience_version"

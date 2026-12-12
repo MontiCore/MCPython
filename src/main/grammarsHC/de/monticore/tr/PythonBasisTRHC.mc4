@@ -1,0 +1,61 @@
+/* (c) https://github.com/MontiCore/monticore */
+package de.monticore.tr;
+
+/**
+ * Handwritten adaptations of the generated transformation grammar PythonBasisTR (TRHC mechanism):
+ * its productions replace the generated productions of the same name.
+ *
+ * PythonBasis overrides AssignmentExpression and BooleanLiteral with constant groups of its own.
+ * The generated pattern productions would therefore use the constant interfaces of PythonBasis
+ * for the attributes operator and source, while the overridden pattern productions of
+ * AssignmentExpressionsTR and MCCommonLiteralsTR use their own (0xA4025). Here the attributes keep
+ * the types of the overridden productions, and the constant interfaces of PythonBasis extend
+ * these types (with a priority, so that the PythonBasis constants are parsed).
+ *
+ * Optional constant groups (trailingComma:[","]?) are generated as mandatory components; they are
+ * optional again here, so that a pattern like "x = 1" needs no trailing comma.
+ */
+grammar PythonBasisTRHC extends de.monticore.expressions.tr.AssignmentExpressionsTR,
+                                de.monticore.literals.tr.MCCommonLiteralsTR {
+
+  /*====================================== Assignments ======================================*/
+
+  interface ITFPythonBasis_Operator_Constant extends ITFAssignmentExpressions_Operator_Constant<100>;
+
+  AssignmentExpression_Pat implements ITFAssignmentExpression, ITFExpression<60>, IPythonBasisTFPart
+      astimplements de.monticore.tf.ast.IPattern =
+    __tfpname:"AssignmentExpression" schemaVarName:Name
+    | left:ITFExpression operator:ITFAssignmentExpressions_Operator_Constant right:ITFExpression
+          trailingComma:ITFPythonBasis_TrailingComma_Constant?
+    | ((__tfpname:"AssignmentExpression"? schemaVarName:Name | __tfpname:"AssignmentExpression" schemaVarName:Name?)
+          "[[" (left:ITFExpression operator:ITFAssignmentExpressions_Operator_Constant right:ITFExpression
+                trailingComma:ITFPythonBasis_TrailingComma_Constant?) "]]");
+
+  AnnotatedAssignmentExpression_Pat implements ITFAnnotatedAssignmentExpression, ITFExpression<60>, IPythonBasisTFPart
+      astimplements de.monticore.tf.ast.IPattern =
+    __tfpname:"AnnotatedAssignmentExpression" schemaVarName:Name
+    | left:ITFExpression ":" annotated:ITFTypeAnnotation "=" right:ITFExpression
+          trailingComma:ITFPythonBasis_TrailingComma_Constant?
+    | ((__tfpname:"AnnotatedAssignmentExpression"? schemaVarName:Name | __tfpname:"AnnotatedAssignmentExpression" schemaVarName:Name?)
+          "[[" (left:ITFExpression ":" annotated:ITFTypeAnnotation "=" right:ITFExpression
+                trailingComma:ITFPythonBasis_TrailingComma_Constant?) "]]");
+
+  /*====================================== Boolean literals ======================================*/
+
+  interface ITFPythonBasis_Source_Constant extends ITFMCCommonLiterals_Source_Constant<100>;
+
+  BooleanLiteral_Pat implements ITFBooleanLiteral, ITFLiteral, ITFSignedLiteral, IPythonBasisTFPart
+      astimplements de.monticore.tf.ast.IPattern =
+    __tfpname:"BooleanLiteral" schemaVarName:Name
+    | source:ITFMCCommonLiterals_Source_Constant
+    | ((__tfpname:"BooleanLiteral"? schemaVarName:Name | __tfpname:"BooleanLiteral" schemaVarName:Name?)
+          "[[" (source:ITFMCCommonLiterals_Source_Constant) "]]");
+
+  // getValue() of the boolean literal pattern (cf. MCCommonLiteralsTRHC) for True and False
+  astrule PythonBasis_Source_Constant_Pat =
+    method public boolean getValue() {
+      return this.source == ASTConstantsPythonBasisTR.TRUE;
+    }
+  ;
+
+}
