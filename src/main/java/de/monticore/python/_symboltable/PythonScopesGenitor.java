@@ -48,8 +48,8 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
       // two comprehensions), and the single resolve throws then. Reuse the first symbol.
       List<VariableSymbol> variableSymbols = scope.resolveVariableMany(node.getName());
       if (!variableSymbols.isEmpty()) {
-        node.setSymbol(variableSymbols.get(0));
-        node.setEnclosingScope(variableSymbols.get(0).getEnclosingScope());
+        node.setSymbol(variableSymbols.getFirst());
+        node.setEnclosingScope(variableSymbols.getFirst().getEnclosingScope());
         initVariableHP1(node.getSymbol());
       }
       else {
@@ -94,10 +94,7 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
       classStatements = List.of(block.getClassStatement());
     }
     for (ASTClassStatement classStatement : classStatements) {
-      if (classStatement instanceof ASTClassFunctionDeclaration) {
-        ASTClassFunctionDeclaration functionDeclaration =
-            ((ASTClassFunctionDeclaration) classStatement);
-        
+      if (classStatement instanceof ASTClassFunctionDeclaration functionDeclaration) {
         if (functionDeclaration.getName().equals("__init__")) {
           ASTStatementBlock initBlock = functionDeclaration.getStatementBlock();
           // a one-line __init__ (e.g. "def __init__(self): self.x = 1") has a single Statement
@@ -109,16 +106,12 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
             initStatements = List.of(initBlock.getStatement());
           }
           for (ASTStatement functionStatement : initStatements) {
-            if (functionStatement instanceof ASTExpressionStatement) {
-              ASTExpressionStatement expressionStatement =
-                  ((ASTExpressionStatement) functionStatement);
+            if (functionStatement instanceof ASTExpressionStatement expressionStatement) {
               for (ASTExpression expr : expressionStatement.getExpressionList()) {
-                if (expr instanceof ASTAssignmentExpression) {
-                  ASTAssignmentExpression assignmentExpression = (ASTAssignmentExpression) expr;
-                  
-                  if (assignmentExpression.getLeft() instanceof ASTFieldAccessExpression) {
-                    String name = ((ASTFieldAccessExpression) assignmentExpression.getLeft())
-                        .getName();
+                if (expr instanceof ASTAssignmentExpression assignmentExpression) {
+                  if (assignmentExpression
+                      .getLeft() instanceof ASTFieldAccessExpression fieldAccessExpression) {
+                    String name = fieldAccessExpression.getName();
                     FieldSymbol symbol = new FieldSymbol(name);
                     this.checkNameIsKeyword(symbol, assignmentExpression.get_SourcePositionStart());
                     node.getSpannedScope().add(symbol);
