@@ -9,6 +9,11 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
     super(printer, printComments);
   }
   
+  /**
+   * Prints "from" only for an import from a module (or with leading dots). The generated printer
+   * printed "from" for every import, as the AST does not keep whether there was one ("import
+   * logging" was printed as "from import logging", which is not valid Python).
+   */
   @Override
   public void handle(de.monticore.python._ast.ASTImportStatement node) {
     if (this.isPrintComments()) {
