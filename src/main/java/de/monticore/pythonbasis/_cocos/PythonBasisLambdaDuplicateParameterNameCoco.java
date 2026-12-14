@@ -3,7 +3,7 @@ package de.monticore.pythonbasis._cocos;
 
 import de.monticore.pythonbasis._ast.ASTFunctionParameter;
 import de.monticore.pythonbasis._ast.ASTLambdaExpression;
-import de.monticore.pythonbasis._util.PythonBasisTypeDispatcher;
+import de.monticore.symbols.basicsymbols._ast.ASTVariable;
 import de.se_rwth.commons.logging.Log;
 
 import java.util.HashSet;
@@ -16,11 +16,9 @@ public class PythonBasisLambdaDuplicateParameterNameCoco implements
   public void check(ASTLambdaExpression node) {
     Set<String> names = new HashSet<>();
     
-    PythonBasisTypeDispatcher td = new PythonBasisTypeDispatcher();
-    
     for (ASTFunctionParameter parameter : node.getFunctionParameters().getFunctionParameterList()) {
-      if (td.isBasicSymbolsASTVariable(parameter)) {
-        String name = td.asBasicSymbolsASTVariable(parameter).getName();
+      if (parameter instanceof ASTVariable variable) {
+        String name = variable.getName();
         if (names.contains(name)) {
           Log.error("Duplicate parameter name '" + name + "' in lambda function " + node
               .get_SourcePositionStart());

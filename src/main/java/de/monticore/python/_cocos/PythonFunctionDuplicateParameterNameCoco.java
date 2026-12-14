@@ -5,7 +5,8 @@ import de.monticore.python._ast.ASTClassFunctionDeclaration;
 import de.monticore.python._ast.ASTFunctionDeclaration;
 import de.monticore.pythonbasis._ast.ASTFunctionParameter;
 import de.monticore.python._ast.ASTSimpleFunctionDeclaration;
-import de.monticore.pythonbasis._util.PythonBasisTypeDispatcher;
+import de.monticore.pythonbasis._ast.ASTSimpleFunctionParameter;
+import de.monticore.symbols.basicsymbols._ast.ASTTypeVar;
 import de.se_rwth.commons.logging.Log;
 
 import java.util.ArrayList;
@@ -21,24 +22,22 @@ public class PythonFunctionDuplicateParameterNameCoco implements PythonASTFuncti
     
     List<ASTFunctionParameter> parameters = new ArrayList<>();
     
-    if (node instanceof ASTSimpleFunctionDeclaration) {
-      parameters.addAll(((ASTSimpleFunctionDeclaration) node).getFunctionParameters()
+    if (node instanceof ASTSimpleFunctionDeclaration simpleFunctionDeclaration) {
+      parameters.addAll(simpleFunctionDeclaration.getFunctionParameters()
           .getFunctionParameterList());
     }
-    else if (node instanceof ASTClassFunctionDeclaration) {
-      parameters.addAll(((ASTClassFunctionDeclaration) node).getClassFunctionParameters()
+    else if (node instanceof ASTClassFunctionDeclaration classFunctionDeclaration) {
+      parameters.addAll(classFunctionDeclaration.getClassFunctionParameters()
           .getFunctionParameterList());
     }
-    
-    PythonBasisTypeDispatcher td = new PythonBasisTypeDispatcher();
     
     for (ASTFunctionParameter parameter : parameters) {
       String name = null;
-      if (td.isBasicSymbolsASTTypeVar(parameter)) {
-        name = td.asBasicSymbolsASTTypeVar(parameter).getName();
+      if (parameter instanceof ASTTypeVar typeVar) {
+        name = typeVar.getName();
       }
-      else if (td.isPythonBasisASTSimpleFunctionParameter(parameter)) {
-        name = td.asPythonBasisASTSimpleFunctionParameter(parameter).getName();
+      else if (parameter instanceof ASTSimpleFunctionParameter simpleFunctionParam) {
+        name = simpleFunctionParam.getName();
       }
       if (name != null) {
         if (names.contains(name)) {
