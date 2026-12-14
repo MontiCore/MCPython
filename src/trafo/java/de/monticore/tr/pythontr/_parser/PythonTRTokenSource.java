@@ -16,7 +16,8 @@ import java.util.Queue;
  * Prepares the tokens of a transformation rule (.mtr) for the Python transformation language, as
  * the PythonPreprocessor does for Python code. In a rule
  * <ul>
- * <li>the indentation outside of brackets opens and closes blocks (BLOCK_START, BLOCK_END), and</li>
+ * <li>the indentation outside of brackets opens and closes blocks (BLOCK_START, BLOCK_END),
+ * and</li>
  * <li>statements end with a ';' (STATEMENT_END), which may be omitted in Python code.</li>
  * </ul>
  * The ';' becomes the statement end the PythonPreprocessor inserts at a line end ('⁏'), as
@@ -26,10 +27,10 @@ import java.util.Queue;
  * Rule parts in braces (where, assign, do, undo) are not changed.
  */
 public class PythonTRTokenSource implements TokenSource {
-
+  
   // the statement end the PythonPreprocessor inserts at a line end
   protected static final String STATEMENT_END = "⁏";
-
+  
   protected final Lexer delegate;
   
   protected final Queue<Token> pending = new ArrayDeque<>();
@@ -73,8 +74,8 @@ public class PythonTRTokenSource implements TokenSource {
       lastLine = token.getLine() + 1;
       return;
     }
-    if (token.getChannel() != Token.DEFAULT_CHANNEL || type == PythonTRAntlrLexer.WS
-        || type == PythonTRAntlrLexer.SL_COMMENT || type == PythonTRAntlrLexer.ML_COMMENT) {
+    if (token.getChannel() != Token.DEFAULT_CHANNEL || type == PythonTRAntlrLexer.WS || type
+        == PythonTRAntlrLexer.SL_COMMENT || type == PythonTRAntlrLexer.ML_COMMENT) {
       return;
     }
     

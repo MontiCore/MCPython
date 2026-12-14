@@ -22,7 +22,9 @@ public class PythonTRParser extends PythonTRParserTOP {
   
   @Override
   protected PythonTRAntlrParser create(String fileName) throws IOException {
-    try (Reader reader = new FileReader(fileName, StandardCharsets.UTF_8)) {
+    try (
+        Reader reader = new FileReader(fileName, StandardCharsets.UTF_8)
+    ) {
       return create(new PythonTRAntlrLexer(CharStreams.fromReader(reader, fileName)), fileName);
     }
   }
