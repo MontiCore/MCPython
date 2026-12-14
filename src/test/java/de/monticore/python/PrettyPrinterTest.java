@@ -24,20 +24,39 @@ public class PrettyPrinterTest {
   
   @Test
   public void testPrettyPrintTryExcept() throws IOException {
-    assertPrettyPrintReparses("try:\n" + "    x = 1\n" + "except (ValueError, TypeError) as e:\n"
-        + "    pass\n" + "except KeyError: pass\n" + "finally:\n" + "    pass\n");
+    assertPrettyPrintReparses("""
+        try:
+            x = 1
+        except (ValueError, TypeError) as e:
+            pass
+        except KeyError: pass
+        finally:
+            pass
+        """);
   }
   
   @Test
   public void testPrettyPrintMatch() throws IOException {
-    assertPrettyPrintReparses("match x:\n" + "    case 1 | 2:\n" + "        pass\n"
-        + "    case [1, 2] as y:\n" + "        pass\n" + "    case _: pass\n");
+    assertPrettyPrintReparses("""
+        match x:
+            case 1 | 2:
+                pass
+            case [1, 2] as y:
+                pass
+            case _: pass
+        """);
   }
   
   @Test
   public void testPrettyPrintStrings() throws IOException {
-    String printed = assertPrettyPrintReparses("x = 'a' in y\n" + "x = f'ab' in y\n"
-        + "x = f'''a {b}\nc'''\n" + "x = f\"\"\"a {b}\nc\"\"\"\n");
+    String printed = assertPrettyPrintReparses("""
+        x = 'a' in y
+        x = f'ab' in y
+        x = f'''a {b}
+        c'''
+        x = f""\"a {b}
+        c""\"
+        """);
     assertTrue(printed.contains("f'ab' in y"), printed);
     assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
   }
@@ -45,8 +64,12 @@ public class PrettyPrinterTest {
   // the comma after an assignment is only printed if it was in the source
   @Test
   public void testPrettyPrintAssignmentTrailingComma() throws IOException {
-    String printed = assertPrettyPrintReparses("print(a, sep='', end='x')\n" + "x = 1\n"
-        + "a.y = 1,\n" + "z: int = 1\n");
+    String printed = assertPrettyPrintReparses("""
+        print(a, sep='', end='x')
+        x = 1
+        a.y = 1,
+        z: int = 1
+        """);
     assertFalse(printed.contains(",,"), printed);
     assertFalse(printed.contains(",)"), printed);
     assertTrue(printed.contains("x=1 "), printed);

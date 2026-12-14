@@ -52,7 +52,10 @@ public class ParseTest {
     Log.enableFailQuick(false);
     
     PythonParser p = new PythonParser();
-    p.parse(new StringReader("foo.bar(\n" + "    1,\n" + ")"));
+    p.parse(new StringReader("""
+        foo.bar(
+            1,
+        )"""));
     
     Log.getFindings().forEach(System.err::println);
     
