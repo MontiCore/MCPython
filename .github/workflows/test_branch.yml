@@ -48,7 +48,7 @@ jobs:
 
   # Grammar coverage: compares which Python samples parse on this branch and on every other remote branch
   # (see src/test/resources/python-coverage/README.md). A separate job, so it also runs when `build` fails.
-  # Fails only if a sample that parses on dev or on the parent branch no longer parses on this branch.
+  # Fails only if a sample that parses or round trips on dev or on the parent branch no longer does on this branch.
   python-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # one nested build per branch without cached results; guards against a hanging build

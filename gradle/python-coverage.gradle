@@ -10,7 +10,7 @@
 //   pythonCoverageAll       like pythonCoverage, but on the collected samples
 //   compareCoverage         runs the collected samples against the grammar of the current branch and of every
 //                           other remote branch, and fails if a sample that parses on dev or on the parent branch of
-//                           the current branch no longer parses. Writes build/reports/compareCoverage/summary.md
+//                           the current branch no longer parses, or if its round trip no longer works. Writes build/reports/compareCoverage/summary.md
 //                           (what parses or round trips on dev / the parent but not here, for the pull request
 //                           comment) and report.md (parsing and round trip of every branch, by chapter, Python
 //                           version and section, and per sample)
@@ -606,8 +606,8 @@ tasks.register('compareCoverage') {
         disagree([current[t]] + built.collect { String b -> results[b][t] }) ||
             disagree([currentRoundTrips[t]] + built.collect { String b -> roundTrips[b][t] })
       }
-      // works on dev or the parent but not on this branch: a sample that parses there but not here (no longer
-      // parsed, fails the comparison), or whose round trip works there but fails here (only reported).
+      // works on dev or the parent but not on this branch, both fail the comparison: a sample that parses there but
+      // not here (no longer parsed), or whose round trip works there but fails here (round trip lost).
       // Samples deleted on this branch still come from dev / the parent, so deleting a sample does not hide a loss.
       // A sample or round trip that was not run on this branch (null) is unknown, never lost.
       Map<String, List<String>> lost = [:]          // branch -> samples that no longer parse
@@ -655,8 +655,6 @@ tasks.register('compareCoverage') {
           List<String> parts = key.split("\t") as List<String>
           ["`${parts[0]}`".toString(), parts[1], on.join(", ")]
         }))
-        lossLines << ""
-        lossLines << "A sample that no longer parses fails the check; a round trip that no longer works is only reported."
       } else if (guarded) {
         lossLines << "✅ Everything that works on $guardedNames also works on $branchName.".toString()
       }
@@ -684,7 +682,7 @@ tasks.register('compareCoverage') {
       lines << "Parent branch: $parentNote. Compared with: " + branches.collect { "$it (${shas[it]})" }.join(", ") + "."
       lines << ""
       lines << "Fails if a sample that parses on " + ([coverageMainBranch, parent].findAll { it }.unique().join(" or ")) +
-          " no longer parses on $branchName."
+          " no longer parses on $branchName, or if its round trip no longer works."
       lines << ""
       lines << "The samples of all branches are run on every branch. Each branch has two columns: parsing and the " +
           "pretty printer round trip of the parsed samples. ✅ / ❌ = parses / does not parse, 🔁 / 💔 = round trip " +
@@ -768,9 +766,17 @@ tasks.register('compareCoverage') {
         throw new GradleException("A parser on $branchName did not stop after its timeout, so ${notRun[branchName]} " +
             "samples were not run (see the skipped tests in the pythonCoverageAll report)")
       }
+      List<String> failures = []
       if (!lost.isEmpty()) {
-        throw new GradleException("Files parse on ${lost.keySet().join(' / ')} but no longer on $branchName: " +
-            lost.values().flatten().unique().join(', '))
+        failures << "Files parse on ${lost.keySet().join(' / ')} but no longer on $branchName: " +
+            lost.values().flatten().unique().join(', ')
+      }
+      if (!lostRoundTrips.isEmpty()) {
+        failures << "The pretty printer round trip works on ${lostRoundTrips.keySet().join(' / ')} but no longer on " +
+            "$branchName: " + lostRoundTrips.values().flatten().unique().join(', ')
+      }
+      if (failures) {
+        throw new GradleException(failures.join("\n") + "\nSee $summaryFile")
       }
     } finally {
       lock.release()
