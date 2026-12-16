@@ -30,7 +30,7 @@ grammar Python extends  PythonBasis {
           )
       STATEMENT_END;
 
-  ModuleList = star:"*" | ((ModuleWithOptionalAlias || ",")+ ","?);
+  ModuleList = star:"*" | ((ModuleWithOptionalAlias || ",")+ trailingComma:","?);
 
   ModuleWithOptionalAlias = name:PyQualifiedName ("as" alias:Name)?;
 
@@ -98,8 +98,8 @@ grammar Python extends  PythonBasis {
 
   GlobalVariableDeclaration implements Statement,ClassStatement = "global" names:(Name || ",")+ STATEMENT_END;
   NonLocalVariableDeclaration implements Statement,ClassStatement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
-  MultiVariableDeclaration implements Statement,ClassStatement = (Name || ",")+ ","? "=" (Expression || "," )+ ","? STATEMENT_END;
-  ParenMultiVariableDeclaration implements Statement,ClassStatement = "(" (Name || ",")+ ","? ")" "=" (Expression || "," )+ ","? STATEMENT_END;
+  MultiVariableDeclaration implements Statement,ClassStatement = (Name || ",")+ namesTrailingComma:","? "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
+  ParenMultiVariableDeclaration implements Statement,ClassStatement = "(" (Name || ",")+ namesTrailingComma:","? ")" "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
 
 
 
@@ -110,8 +110,8 @@ grammar Python extends  PythonBasis {
                                                         StatementBlock ;
 
   //Behaviour statements
-  ReturnStatement implements Statement = "return" (Expression || ",")* ","? STATEMENT_END;
-  YieldStatement implements Statement = "yield" (Expression || ",")* ","? STATEMENT_END;
+  ReturnStatement implements Statement = "return" (Expression || ",")* trailingComma:","? STATEMENT_END;
+  YieldStatement implements Statement = "yield" (Expression || ",")* trailingComma:","? STATEMENT_END;
   YieldFromStatement implements Statement = "yield" "from" Expression STATEMENT_END; //PEP380
   RaiseStatement implements Statement,ClassStatement = "raise" (Expression ("from" Name)?)? STATEMENT_END;
 
@@ -132,9 +132,9 @@ grammar Python extends  PythonBasis {
   OrPattern = (ClosedPattern|| "|")+;
   ClosedPattern = PyQualifiedName | "(" Pattern ")" | SequencePattern | Expression;
 
-  SequencePattern = ("[" OpenSequencePattern? "]") | ("(" OpenSequencePattern? ")");
-  OpenSequencePattern = (MaybeStarredPattern || ",")+ ","?;
-  MaybeStarredPattern = ("*"? Name) | Pattern;
+  SequencePattern = ("[" OpenSequencePattern? "]") | (paren:"(" OpenSequencePattern? ")");
+  OpenSequencePattern = (MaybeStarredPattern || ",")+ trailingComma:","?;
+  MaybeStarredPattern = (star:"*"? Name) | Pattern;
 
   //Other Statements
   DeleteStatement implements Statement,ClassStatement= "del" (Expression || ",")+ ","? STATEMENT_END;
@@ -160,7 +160,7 @@ grammar Python extends  PythonBasis {
   ClassFunctionDeclaration implements FunctionDeclaration, ClassStatement = PyDecorator* async:"async"? "def" Name GenericsAnnotation?
  "(" ClassFunctionParameters ")" ("->" returnType:TypeAnnotation)? ":" StatementBlock;
 
-  ClassFunctionParameters = (FunctionParameter || ",")* ","?;
+  ClassFunctionParameters = (FunctionParameter || ",")* trailingComma:","?;
 
   ClassAttributes implements ClassStatement <300> = VariableDeclaration STATEMENT_END;
 

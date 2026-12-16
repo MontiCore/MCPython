@@ -114,12 +114,22 @@ public class PythonPreprocessorTest {
   
   @Test
   public void testBlockThenNeutral() throws IOException {
-    String input = "if x > 0:\n" + "  print(x)\n" + "for i in range(10):\n" + "  print(i)\n"
-        + "print('test')";
+    String input = """
+        if x > 0:
+          print(x)
+        for i in range(10):
+          print(i)
+        print('test')""";
     
-    String inputOfExpected = ("if x > 0:{\n" + "  print(x);\n" + "}\n" + "for i in range(10):{\n"
-        + "  print(i);\n" + "}\n" + "print('test');").replace("{", BLOCK_START).replace("}",
-            BLOCK_END).replace(";", STATEMENT_END);
+    String inputOfExpected = ("""
+        if x > 0:{
+          print(x);
+        }
+        for i in range(10):{
+          print(i);
+        }
+        print('test');""").replace("{", BLOCK_START).replace("}", BLOCK_END).replace(";",
+        STATEMENT_END);
     
     assertTokenStreamsEqual(inputOfExpected, input);
     

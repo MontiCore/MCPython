@@ -13,11 +13,9 @@ public class PythonVariableOrFunctionOrClassExistsCoco implements
   @Override
   public void check(ASTNameExpression node) {
     IExpressionsBasisScope es = node.getEnclosingScope();
-    if (!(es instanceof IPythonScope)) {
+    if (!(es instanceof IPythonScope s)) {
       return;
     }
-    
-    IPythonScope s = (IPythonScope) es;
     
     String name = node.getName();
     // Also names from "except E as e" / "case ... as y" and type aliases ("type X = int").
