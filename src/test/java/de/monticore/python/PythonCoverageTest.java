@@ -67,6 +67,9 @@ public class PythonCoverageTest {
   
   static final Duration TIMEOUT = Duration.ofSeconds(10);
   
+  /** The round trip parses twice and pretty prints, so it gets twice the time of parsing. */
+  static final Duration ROUND_TRIP_TIMEOUT = TIMEOUT.multipliedBy(2);
+  
   /** How long a timed-out parser may take to stop before the following tests are skipped. */
   static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
   
@@ -134,8 +137,8 @@ public class PythonCoverageTest {
     abortIfParserLeaked();
     Path path = ROOT.resolve(file);
     initLanguage();
-    Optional<ASTPythonScript> ast = runWithTimeout(file, file + " does not parse", "parsing",
-        () -> PythonMill.parser().parse(path.toAbsolutePath().toString()));
+    Optional<ASTPythonScript> ast = runWithTimeout(file, TIMEOUT, file + " does not parse",
+        "parsing", () -> PythonMill.parser().parse(path.toAbsolutePath().toString()));
     
     String errors = errors();
     if (Log.getErrorCount() > 0) {
@@ -160,7 +163,7 @@ public class PythonCoverageTest {
     String model = new String(Files.readAllBytes(ROOT.resolve(file)), StandardCharsets.UTF_8);
     String failure = file + " fails the pretty printer round trip";
     initLanguage();
-    runWithTimeout(file, failure, "the round trip", () -> {
+    runWithTimeout(file, ROUND_TRIP_TIMEOUT, failure, "the round trip", () -> {
       PythonParser parser = PythonMill.parser();
       String[] printed = { null };
       try {
@@ -200,18 +203,18 @@ public class PythonCoverageTest {
   
   /**
    * Runs the task in a daemon thread, so a parser that never stops does not keep the test JVM
-   * alive, and fails with {@code failure} if it takes longer than {@link #TIMEOUT} or throws. An
+   * alive, and fails with {@code failure} if it takes longer than {@code timeout} or throws. An
    * {@link AssertionError} of the task is passed on unchanged.
    */
-  static <T> T runWithTimeout(String file, String failure, String what, Callable<T> task)
-      throws InterruptedException {
+  static <T> T runWithTimeout(String file, Duration timeout, String failure, String what,
+      Callable<T> task) throws InterruptedException {
     // no ExecutorService: its close() would wait for a parser that never stops
     FutureTask<T> future = new FutureTask<>(task);
     Thread thread = new Thread(future, "coverage-parser");
     thread.setDaemon(true);
     thread.start();
     try {
-      return future.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+      return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
     }
     catch (TimeoutException e) {
       future.cancel(true);
@@ -219,7 +222,7 @@ public class PythonCoverageTest {
       if (thread.isAlive()) {
         leakedParser = file;
       }
-      throw new AssertionError(failure + ": " + what + " took longer than " + TIMEOUT.toSeconds()
+      throw new AssertionError(failure + ": " + what + " took longer than " + timeout.toSeconds()
           + "s");
     }
     catch (ExecutionException e) {
