@@ -1,7 +1,9 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._prettyprint;
 
+import de.monticore.prettyprint.CommentPrettyPrinter;
 import de.monticore.prettyprint.IndentPrinter;
+import de.monticore.python._ast.ASTImportStatement;
 
 public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
   
@@ -15,9 +17,9 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
    * logging" was printed as "from import logging", which is not valid Python).
    */
   @Override
-  public void handle(de.monticore.python._ast.ASTImportStatement node) {
+  public void handle(ASTImportStatement node) {
     if (this.isPrintComments()) {
-      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+      CommentPrettyPrinter.printPreComments(node, getPrinter());
     }
     if ((node.isPresentModuleList())) {
       if (!node.isEmptyLeadingDots() || node.isPresentModule()) {
@@ -52,7 +54,7 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
     }
     
     if (this.isPrintComments()) {
-      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+      CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
     
   }
