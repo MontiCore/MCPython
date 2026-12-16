@@ -3,7 +3,8 @@
 //
 //   pythonCoverage          parses every sample in src/test/resources/python-coverage/ (one test per file);
 //                           failures are recorded but do not fail the build; lists the samples that do not
-//                           parse in build/reports/pythonCoverage.md
+//                           parse in build/reports/pythonCoverage.md; every sample that parses also gets a pretty
+//                           printer round trip (🔁 works, 💔 fails), shown in that report and in compareCoverage
 //   collectCoverageSamples  collects the samples of the current branch and of every other remote branch
 //                           into build/coverage-samples/ (a sample added on a parallel branch is run everywhere)
 //   pythonCoverageAll       like pythonCoverage, but on the collected samples
@@ -159,19 +160,26 @@ def coverageBranches = {
 }
 
 // ---- helpers for the reports ----
-// test name -> true (parses), false (does not parse) or null (not run: the test was skipped, see
-// PythonCoverageTest), from the JUnit XML files of a results folder
-def readResults = { File dir ->
+// the name of a round-trip test is the name of its sample plus this suffix (PythonCoverageTest.ROUND_TRIP)
+def roundTripSuffix = " [round trip]"
+// test name -> true (passed), false (failed) or null (not run: the test was skipped, see
+// PythonCoverageTest), from the JUnit XML files of a results folder. By default the parse tests;
+// with roundTrip the round-trip tests, keyed by the name of their sample.
+def readResults = { File dir, boolean roundTrip = false ->
   Map<String, Boolean> parsed = [:]
   def slurper = new groovy.xml.XmlSlurper()
   dir.listFiles({ File f -> f.name.endsWith(".xml") } as FileFilter)?.each { File f ->
     slurper.parse(f).testcase.each { tc ->
+      String name = tc.@name.toString()
+      if (name.endsWith(roundTripSuffix) != roundTrip) return
       Boolean result = tc.skipped.size() > 0 ? null : (tc.failure.size() == 0 && tc.error.size() == 0)
-      parsed.put(tc.@name.toString(), result)
+      parsed.put(roundTrip ? name.substring(0, name.length() - roundTripSuffix.length()) : name, result)
     }
   }
   parsed
 }
+// the symbol of a round trip: 🔁 works, 💔 fails, nothing if it was not run (the sample does not parse)
+def roundTripMark = { Boolean ok -> ok == null ? "" : (ok ? "🔁" : "💔") }
 // the "Since" header of a sample, e.g. "Python 3.12"
 def sinceOf = { File samplesRoot, String file ->
   def f = new File(samplesRoot, file)
@@ -285,6 +293,36 @@ def notParsedReport = { Map<String, Map<String, Boolean>> byColumn, File samples
   lines
 }
 
+// The pretty printer round trips of the samples that parse: a table of all sections with parsed samples (🔁 = round
+// trips that work / parsed samples, the sections with the most failing round trips first), then the samples whose
+// round trip fails (💔). Samples whose round trip was not run (null) are not counted.
+def roundTripReport = { Map<String, Boolean> roundTrips ->
+  Map<String, Boolean> run = roundTrips.findAll { it.key.endsWith(".py") && it.value != null }
+  int works = run.count { it.value }
+  List<String> lines = ["### Pretty printer round trip: $works of ${run.size()} parsed samples 🔁".toString(), ""]
+  if (!run) {
+    lines.add("No sample was parsed.")
+    return lines
+  }
+  Map<String, List<String>> bySection = run.keySet().sort().groupBy { String t ->
+    t.contains('/') ? t.substring(0, t.lastIndexOf('/')) : '(root)'
+  }
+  def failingIn = { String section -> bySection[section].findAll { String t -> !run[t] } }
+  List<String> order = bySection.keySet().sort { a, b -> failingIn(b).size() <=> failingIn(a).size() ?: a <=> b }
+  List<List<String>> rows = order.collect { String section ->
+    List<String> files = bySection[section]
+    [section, "${roundTripMark(failingIn(section).isEmpty())} ${files.size() - failingIn(section).size()}/${files.size()}".toString()]
+  }
+  lines.addAll(table(["Section", "Round trip"], rows))
+  int failing = run.size() - works
+  if (failing) {
+    lines.addAll(["", "<details><summary>All $failing samples whose round trip fails</summary>".toString(), ""])
+    order.each { String section -> failingIn(section).each { String t -> lines.add("- 💔 `$t`".toString()) } }
+    lines.addAll(["", "</details>"])
+  }
+  lines
+}
+
 def configureCoverageTest = { Test t, String name ->
   t.group = "verification"
   t.testClassesDirs = sourceSets.test.output.classesDirs
@@ -311,8 +349,12 @@ tasks.register('pythonCoverage', Test) {
   outputs.file(reportFile) // so the report is also there when the results come from the build cache
   doLast {
     Map<String, Boolean> results = readResults(resultsDir)
-    List<String> lines = ["## Python coverage: ${results.count { it.value }}/${results.size()}".toString(), ""]
+    Map<String, Boolean> roundTrips = readResults(resultsDir, true)
+    List<String> lines = [("## Python coverage: ${results.count { it.value }}/${results.size()}, " +
+        "round trip: ${roundTrips.count { it.value }} 🔁").toString(), ""]
     lines.addAll(notParsedReport(["Not parsed": results], samplesRoot, "Not parsed"))
+    lines.add("")
+    lines.addAll(roundTripReport(roundTrips))
     def report = lines.join("\n") + "\n"
     reportFile.parentFile.mkdirs()
     reportFile.text = report
@@ -450,6 +492,7 @@ tasks.register('compareCoverage') {
 
       Map<String, String> shas = [:]                   // branch -> short sha
       Map<String, Map<String, Boolean>> results = [:]  // branch -> [test -> passed], null if the build failed
+      Map<String, Map<String, Boolean>> roundTrips = [:] // branch -> [test -> round trip works], null if the build failed
       Map<String, Set<String>> fileSets = [:]          // branch -> sample files that exist on that branch
       fileSets[branchName] = samplesIn(new File(projectDir, coverageSamplesDir))
       def usedKeys = [] as Set
@@ -463,6 +506,7 @@ tasks.register('compareCoverage') {
         if (cached.isDirectory() && cached.listFiles().any { it.name.endsWith(".xml") }) {
           logger.lifecycle("$b (${shas[b]}): using cached results (cache key $key)")
           results[b] = readResults(cached)
+          roundTrips[b] = readResults(cached, true)
           return
         }
 
@@ -505,6 +549,7 @@ tasks.register('compareCoverage') {
             deleteDir(cached)
             copyInto(xmlDir, cached)
             results[b] = readResults(cached)
+            roundTrips[b] = readResults(cached, true)
           }
         } finally {
           removeWorktree()
@@ -518,6 +563,7 @@ tasks.register('compareCoverage') {
 
       // ---- 5. compare ----
       Map<String, Boolean> current = readResults(currentResults)
+      Map<String, Boolean> currentRoundTrips = readResults(currentResults, true)
       if (current.isEmpty()) throw new GradleException("No pythonCoverageAll results found in $currentResults")
       List<String> names = current.keySet().sort()
       List<String> built = branches.findAll { String b -> results[b] != null }
@@ -531,25 +577,29 @@ tasks.register('compareCoverage') {
       columns.addAll(others.findAll { String b -> results[b] != null }.sort())
       columns.addAll(others.findAll { String b -> results[b] == null }.sort())
       def resultOf = { String b, String test -> b == branchName ? current[test] : results[b]?.get(test) }
+      def roundTripOf = { String b, String test -> b == branchName ? currentRoundTrips[test] : roundTrips[b]?.get(test) }
       def isMissingOn = { String b, String test -> !fileSets[b].contains(test) }
       def cell = { String b, String test ->
         if (b != branchName && results[b] == null) return "build failed"
         def ok = resultOf(b, test)
         def mark = ok == null ? "–" : (ok ? "✅" : "❌")
+        def roundTrip = roundTripMark(roundTripOf(b, test))
+        if (roundTrip) mark = "$mark $roundTrip"
         isMissingOn(b, test) ? "$mark 🆕" : mark
       }
       def count = { String b, List<String> files ->
-        b != branchName && results[b] == null ? "build failed" : "${files.count { String t -> resultOf(b, t) }}/${files.size()}"
+        b != branchName && results[b] == null ? "build failed" :
+            "${files.count { String t -> resultOf(b, t) }}/${files.size()} 🔁 ${files.count { String t -> roundTripOf(b, t) }}"
       }
       def column = { String b -> b == branchName ? "**$b**" : (b == parent ? "$b (parent)" : b) }
 
-      // a test is listed only if the branches disagree (branches whose build failed and samples that were not run
-      // are left out)
+      // a test is listed only if the branches disagree on parsing it or on its round trip (branches whose build
+      // failed and samples or round trips that were not run are left out)
       List<String> guarded = [coverageMainBranch, parent].findAll { String b -> b && results[b] != null }.unique()
+      def disagree = { List<Boolean> all -> (all.findAll { it != null } as Set).size() > 1 } // null = not run
       List<String> differing = names.findAll { String t ->
-        List<Boolean> all = [current[t]] + built.collect { String b -> results[b][t] }
-        Set<Boolean> known = all.findAll { it != null } as Set // null = not run
-        known.size() > 1
+        disagree([current[t]] + built.collect { String b -> results[b][t] }) ||
+            disagree([currentRoundTrips[t]] + built.collect { String b -> roundTrips[b][t] })
       }
       // no longer parsed: a sample of dev or the parent parses there, but not on this branch.
       // Samples deleted on this branch still come from dev / the parent, so deleting a sample does not hide a loss.
@@ -571,7 +621,8 @@ tasks.register('compareCoverage') {
       boolean newHang = notRun[branchName] && guarded.every { String b -> !notRun[b] }
 
       List<CharSequence> lines = []
-      lines << "## Python coverage of $branchName: ${names.count { current[it] }}/${names.size()}"
+      lines << "## Python coverage of $branchName: ${names.count { current[it] }}/${names.size()}, " +
+          "round trip: ${names.count { currentRoundTrips[it] }} 🔁"
       lines << ""
       lines << "Parent branch: $parentNote. Compared with: " + branches.collect { "$it (${shas[it]})" }.join(", ") + "."
       lines << ""
@@ -579,7 +630,9 @@ tasks.register('compareCoverage') {
           " no longer parses on $branchName."
       lines << ""
       lines << "The samples of all branches are run on every branch. 🆕 = the sample does not exist on that branch " +
-          "(it comes from another branch, or was removed there). – = not run."
+          "(it comes from another branch, or was removed there). – = not run. " +
+          "🔁 / 💔 = the pretty printer round trip of a parsed sample works / fails; the counts after 🔁 are the " +
+          "samples whose round trip works."
       notRun.each { String b, Integer n ->
         String effect = b == branchName && newHang ? "This fails the comparison." : "They count as unknown (neither parsed nor lost)."
         lines.add("- ⚠️ $b: $n samples were not run, because a parser did not stop after its timeout. $effect".toString())
@@ -628,7 +681,7 @@ tasks.register('compareCoverage') {
         List<List<String>> testRows = differing.collect { String t -> testRow(t) }
         lines.addAll(table(header("Test"), testRows))
       } else {
-        lines << "All branches parse the same samples."
+        lines << "All branches parse the same samples, with the same round trip results."
       }
       lines << ""
       lines << "### No longer parsed (${lost.values().flatten().unique().size()})"
