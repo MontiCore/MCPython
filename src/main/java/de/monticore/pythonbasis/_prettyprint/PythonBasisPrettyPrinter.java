@@ -3,7 +3,9 @@ package de.monticore.pythonbasis._prettyprint;
 
 import de.monticore.pythonbasis._ast.ASTArgument;
 import de.monticore.pythonbasis._ast.ASTStringLiteralPython;
+import de.monticore.pythonbasis._ast.ASTVariableInit;
 import java.util.Iterator;
+import java.util.List;
 
 // Generated code that was fixed manually, reoved generated comments.
 public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
@@ -13,6 +15,12 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     super(printer, printComments);
   }
   
+  /**
+   * Prints an f-string with its prefix and its quotes. The generated printer printed only the
+   * text of the token, from which the lexer removes the f and the closing quote (f'ab' was printed
+   * as 'ab), and an f-string of a single character with a space after the f (f 'a', which is not
+   * valid Python).
+   */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringPython node) {
     if (this.isPrintComments()) {
@@ -33,6 +41,10 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
   }
   
+  /**
+   * Prints a string in single quotes with its quotes. The generated printer printed only the text
+   * of the token, from which the lexer removes the quotes ('a' was printed as a).
+   */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTStringLiteralPython node) {
     if (this.isPrintComments()) {
@@ -70,6 +82,11 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     return node.isPresentSourceStrPy() || node.isPresentSourceStr() || node.isPresentSourceChar();
   }
   
+  /**
+   * Prints the arguments of a call separated by commas. The generated printer printed a comma
+   * after the last argument (f(x) was printed as f(x,)), as the AST does not keep whether there
+   * was one.
+   */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTArguments node) {
     if (this.isPrintComments()) {
@@ -93,6 +110,66 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
     
+  }
+  
+  /**
+   * Prints the elements of a list separated by commas. The generated printer printed a comma after
+   * the last element, also in an empty list ([] was printed as [,], which is not valid Python). A
+   * list needs no trailing comma.
+   */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTArrayLiteral node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print("[");
+    List<ASTVariableInit> elements = node.getVariableInitList();
+    for (int i = 0; i < elements.size(); i++) {
+      if (i > 0) {
+        getPrinter().stripTrailing();
+        getPrinter().print(",");
+      }
+      elements.get(i).accept(getTraverser());
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print("]");
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+  
+  /**
+   * Prints all elements of a tuple separated by commas, and a comma after a single element. With
+   * the alternatives of the TupleLiteral (empty, one element with a comma, several elements), the
+   * generated printer printed only the first element ((1, 2) was printed as (1,)). A tuple with
+   * one element needs the comma, (x) is an expression in parentheses.
+   */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTTupleLiteral node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print("(");
+    List<ASTVariableInit> elements = node.getVariableInitList();
+    for (int i = 0; i < elements.size(); i++) {
+      if (i > 0) {
+        getPrinter().stripTrailing();
+        getPrinter().print(",");
+      }
+      elements.get(i).accept(getTraverser());
+    }
+    // a tuple with one element needs a comma, (x) is an expression in parentheses
+    if (elements.size() == 1) {
+      getPrinter().stripTrailing();
+      getPrinter().print(",");
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print(")");
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
   }
   
 }

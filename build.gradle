@@ -25,6 +25,7 @@ dependencies {
   implementation "de.monticore:monticore-runtime:$mc_version"
   implementation "org.jscience:jscience:$jscience_version"
 
+  testImplementation testFixtures("de.monticore:monticore-grammar:$mc_version")
 
   testImplementation "org.junit.jupiter:junit-jupiter-api:$junit_version"
   testImplementation "org.junit.jupiter:junit-jupiter-engine:$junit_version"
