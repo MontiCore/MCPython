@@ -142,10 +142,19 @@ public class PythonTest extends AbstractPythonTest {
   //valid if-else statements
   @Test
   public void parseValidIfStatement() {
-    parseModelFromStringAndExpectSuccess("if x == 1:\n" + "    print(\"one\")\n");
+    parseModelFromStringAndExpectSuccess("""
+        if x == 1:
+            print("one")
+        """);
     
-    parseModelFromStringAndExpectSuccess("if x == 1:\n" + "    print(\"one\")\n" + "elif x == 0:\n"
-        + "    print(\"zero\")\n" + "else:\n" + "    print(\"not one or zero\")\n");
+    parseModelFromStringAndExpectSuccess("""
+        if x == 1:
+            print("one")
+        elif x == 0:
+            print("zero")
+        else:
+            print("not one or zero")
+        """);
   }
   
   //invalid if-else statements
@@ -155,17 +164,32 @@ public class PythonTest extends AbstractPythonTest {
     // parseModelFromStringAndExpectFail("if x == 1:\nprint(\"one\")\n");
     
     //missing ":"
-    parseModelFromStringAndExpectFail("if x == 1\n" + "    print(\"one\")\n");
+    parseModelFromStringAndExpectFail("""
+        if x == 1
+            print("one")
+        """);
     
     //missing condition
-    parseModelFromStringAndExpectFail("if :\n" + "    print(\"one\")\n");
+    parseModelFromStringAndExpectFail("""
+        if :
+            print("one")
+        """);
     
     //missing if
-    parseModelFromStringAndExpectFail("x == 1:\n" + "    print(\"one\")\n");
+    parseModelFromStringAndExpectFail("""
+        x == 1:
+            print("one")
+        """);
     
     // missing condition at elif
-    parseModelFromStringAndExpectFail("if x == 1:\n" + "    print(\"one\")\n" + "elif:\n"
-        + "    print(\"zero\")\n" + "else:\n" + "    print(\"not one or zero\"\n");
+    parseModelFromStringAndExpectFail("""
+        if x == 1:
+            print("one")
+        elif:
+            print("zero")
+        else:
+            print("not one or zero"
+        """);
     
     // empty statement block
     //parseModelFromStringAndExpectFail(
@@ -178,7 +202,10 @@ public class PythonTest extends AbstractPythonTest {
   @Test
   public void parseValidAssertStatements() {
     parseModelFromStringAndExpectSuccess("assert 2 > 3, \"Two is not greater than three\"\n");
-    parseModelFromStringAndExpectSuccess("x = 1\n" + "assert x > 0, \"x is too low \"\n");
+    parseModelFromStringAndExpectSuccess("""
+        x = 1
+        assert x > 0, "x is too low "
+        """);
   }
   
   //invalid assert statements
@@ -197,125 +224,262 @@ public class PythonTest extends AbstractPythonTest {
   //valid for statements
   @Test
   public void parseValidForLoopStatement() {
-    parseModelFromStringAndExpectSuccess("for x in [0,1,2]:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in [0,1,2]:
+            print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x,y in [1]:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x,y in [1]:
+            print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in range(0, 3):\n" + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in range(0, 3):
+            print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in range(3):\n" + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in range(3):
+            print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in collection_var:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in collection_var:
+            print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in collection_var:\n" + "    if (x == 1):\n"
-        + "        break\n" + "        print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in collection_var:
+            if (x == 1):
+                break
+                print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in collection_var:\n" + "    if (x == 1):\n"
-        + "        continue\n" + "        print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in collection_var:
+            if (x == 1):
+                continue
+                print(x)
+        """);
     
-    parseModelFromStringAndExpectSuccess("for x in collection_var:\n" + "    print(x)\n" + "else:\n"
-        + "    print(y)\n");
+    parseModelFromStringAndExpectSuccess("""
+        for x in collection_var:
+            print(x)
+        else:
+            print(y)
+        """);
   }
   
   //invalid for statements
   @Test
   public void parseInvalidForLoopStatement() {
     //missing ":"
-    parseModelFromStringAndExpectFail("for x in [0,1,2]\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        for x in [0,1,2]
+            print(x)
+        """);
     //missing "in"
-    parseModelFromStringAndExpectFail("for x [0,1,2]:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        for x [0,1,2]:
+            print(x)
+        """);
     //missing "for"
-    parseModelFromStringAndExpectFail("x in [0,1,2]:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        x in [0,1,2]:
+            print(x)
+        """);
   }
   
   @Test
   public void parseValidMatchStatement() {
-    parseModelFromStringAndExpectSuccess("match x:\n" + "    case (a,b as var1) as var2: pass\n"
-        + "    case (a,b,c) as var3: pass\n");
-    parseModelFromStringAndExpectSuccess("match x:\n" + "    case a as var1: pass\n"
-        + "    case (b,c) as var2: pass\n");
+    parseModelFromStringAndExpectSuccess("""
+        match x:
+            case (a,b as var1) as var2: pass
+            case (a,b,c) as var3: pass
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        match x:
+            case a as var1: pass
+            case (b,c) as var2: pass
+        """);
   }
   
   @Test
   public void parseInvalidMatchStatement() {
-    parseModelFromStringAndExpectFail("match x:\n" + "    case  as var3: pass\n");
-    parseModelFromStringAndExpectFail("match x:\n" + "    case: pass\n");
+    parseModelFromStringAndExpectFail("""
+        match x:
+            case  as var3: pass
+        """);
+    parseModelFromStringAndExpectFail("""
+        match x:
+            case: pass
+        """);
   }
   
   //valid while statements
   @Test
   public void parseValidWhileLoopStatement() {
-    parseModelFromStringAndExpectSuccess("while i < 6:\n" + "    print(i)\n" + "    i += 1\n");
-    parseModelFromStringAndExpectSuccess("while i < 6:\n" + "    break\n");
-    parseModelFromStringAndExpectSuccess("while i < 6:\n" + "    print(i)\n" + "    if i == 3:\n"
-        + "        break\n" + "    i += 1\n");
-    parseModelFromStringAndExpectSuccess("while i < 6:\n" + "    i += 1\n" + "    if i == 3:\n"
-        + "        continue\n" + "    print(i)\n");
+    parseModelFromStringAndExpectSuccess("""
+        while i < 6:
+            print(i)
+            i += 1
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        while i < 6:
+            break
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        while i < 6:
+            print(i)
+            if i == 3:
+                break
+            i += 1
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        while i < 6:
+            i += 1
+            if i == 3:
+                continue
+            print(i)
+        """);
     
     //else statements for while loops
-    parseModelFromStringAndExpectSuccess("while i < 6:\n" + "    i += 1\n" + "else:\n"
-        + "    print(x)\n");
+    parseModelFromStringAndExpectSuccess("""
+        while i < 6:
+            i += 1
+        else:
+            print(x)
+        """);
   }
   
   //invalid while statements
   @Test
   public void parseInvalidWhileLoopStatement() {
     //missing "while"
-    parseModelFromStringAndExpectFail(" i < 6:\n" + "    print(i)\n" + "    i += 1\n");
+    parseModelFromStringAndExpectFail("""
+         i < 6:
+            print(i)
+            i += 1
+        """);
     //missing condition
-    parseModelFromStringAndExpectFail("while :\n" + "    print(i)\n" + "    i += 1\n");
+    parseModelFromStringAndExpectFail("""
+        while :
+            print(i)
+            i += 1
+        """);
     //missing ":"
-    parseModelFromStringAndExpectFail("while i < 6\n" + "    print(i)\n" + "    i += 1\n");
+    parseModelFromStringAndExpectFail("""
+        while i < 6
+            print(i)
+            i += 1
+        """);
   }
   
   //valid try-except-finally statements
   @Test
   public void parseValidTryExceptStatements() {
-    parseModelFromStringAndExpectSuccess("try:\n" + "    i = 1//0\n" + "except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n");
-    parseModelFromStringAndExpectSuccess("try:\n" + "    i = 1//0\n" + "except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n" + "finally:\n" + "    print(\"Done\")\n");
-    parseModelFromStringAndExpectSuccess("try:\n" + "    i = 1//0\n" + "except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n" + "else:\n" + "    print(\"Success\")\n");
-    parseModelFromStringAndExpectSuccess("try:\n" + "    i = 1//0\n" + "except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n" + "else:\n" + "    print(\"Success\")\n"
-        + "finally:\n" + "    print(\"Done\")\n");
+    parseModelFromStringAndExpectSuccess("""
+        try:
+            i = 1//0
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        try:
+            i = 1//0
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        finally:
+            print("Done")
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        try:
+            i = 1//0
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        else:
+            print("Success")
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        try:
+            i = 1//0
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        else:
+            print("Success")
+        finally:
+            print("Done")
+        """);
     //Additional test inspired by https://github.com/python/cpython/blob/3.9/Lib/test/test_parser.py
-    parseModelFromStringAndExpectSuccess("try:\n" + "    i = 1//0\n"
-        + "except ZeroDivisionError or CustomZeroDivisionError as exp:\n"
-        + "    print(\"Can not divide by zero\")\n");
+    parseModelFromStringAndExpectSuccess("""
+        try:
+            i = 1//0
+        except ZeroDivisionError or CustomZeroDivisionError as exp:
+            print("Can not divide by zero")
+        """);
   }
   
   //invalid try-except-finally statements
   @Test
   public void parseInvalidTryExceptStatements() {
     // missing except
-    parseModelFromStringAndExpectFail("try:\n" + "    i = 1//0\n" + "else:\n"
-        + "    print(\"Success\")\n" + "finally:\n" + "    print(\"Done\")\n");
+    parseModelFromStringAndExpectFail("""
+        try:
+            i = 1//0
+        else:
+            print("Success")
+        finally:
+            print("Done")
+        """);
     
     // missing try
-    parseModelFromStringAndExpectFail("except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n" + "else:\n" + "    print(\"Success\")\n");
+    parseModelFromStringAndExpectFail("""
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        else:
+            print("Success")
+        """);
     // missing aliased expression
-    parseModelFromStringAndExpectFail("try:\n" + "    i = 1//0\n" + "except as exp:\n"
-        + "    print(\"Can not divide by zero\")\n" + "else:\n" + "    print(\"Success\")\n");
+    parseModelFromStringAndExpectFail("""
+        try:
+            i = 1//0
+        except as exp:
+            print("Can not divide by zero")
+        else:
+            print("Success")
+        """);
     // duplicate finally
-    parseModelFromStringAndExpectFail("try:\n" + "    i = 1//0\n" + "except ZeroDivisionError:\n"
-        + "    print(\"Can not divide by zero\")\n" + "else:\n" + "    print(\"Success\")\n"
-        + "finally:\n" + "    print(\"Done\")\n" + "finally:\n" + "    print(\"Done\")\n");
+    parseModelFromStringAndExpectFail("""
+        try:
+            i = 1//0
+        except ZeroDivisionError:
+            print("Can not divide by zero")
+        else:
+            print("Success")
+        finally:
+            print("Done")
+        finally:
+            print("Done")
+        """);
   }
   
   //valid with open file statements
   @Test
   public void parseValidWithOpenFileStatements() {
-    parseModelFromStringAndExpectSuccess("with open(newfile, 'w') as outfile:\n"
-        + "    print(\"Hello World\")\n");
-    parseModelFromStringAndExpectSuccess("with open(newfile, 'w') as outfile:\n"
-        + "    with open(oldfile, 'r', encoding='utf-8') as infile:\n"
-        + "        print(\"Hello World\")\n");
-    parseModelFromStringAndExpectSuccess(
-        "with open(newfile, 'w') as outfile, open(oldfile, 'r', encoding='utf-8') as infile:\n"
-            + "	print(\"Hello World\")\n");
+    parseModelFromStringAndExpectSuccess("""
+        with open(newfile, 'w') as outfile:
+            print("Hello World")
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        with open(newfile, 'w') as outfile:
+            with open(oldfile, 'r', encoding='utf-8') as infile:
+                print("Hello World")
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        with open(newfile, 'w') as outfile, open(oldfile, 'r', encoding='utf-8') as infile:
+          print("Hello World")
+        """);
     
   }
   
@@ -323,13 +487,20 @@ public class PythonTest extends AbstractPythonTest {
   @Test
   public void parseInvalidWithOpenFileStatements() {
     //missing with
-    parseModelFromStringAndExpectFail(" open(newfile, 'w') as outfile:\n"
-        + "    print(\"Hello World\")\n");
+    parseModelFromStringAndExpectFail("""
+         open(newfile, 'w') as outfile:
+            print("Hello World")
+        """);
     //missing file name
-    parseModelFromStringAndExpectFail("with open(newfile, 'w') as :\n"
-        + "    print(\"Hello World\")\n");
+    parseModelFromStringAndExpectFail("""
+        with open(newfile, 'w') as :
+            print("Hello World")
+        """);
     //missing open function
-    parseModelFromStringAndExpectFail("with as outfile:\n" + "    print(\"Hello World\")\n");
+    parseModelFromStringAndExpectFail("""
+        with as outfile:
+            print("Hello World")
+        """);
     
   }
   
@@ -369,20 +540,41 @@ public class PythonTest extends AbstractPythonTest {
   // valid function declaration
   @Test
   public void parseValidFunctionDeclaration() {
-    parseModelFromStringAndExpectSuccess("def function_name(x):\n" + "    print(x)\n");
-    parseModelFromStringAndExpectSuccess("def function_name(x,y,z):\n" + "    print(x,y,z)\n");
-    parseModelFromStringAndExpectSuccess("def function_name(x,y,z=1):\n" + "    print(x,y,z)\n");
-    parseModelFromStringAndExpectSuccess("def absolute_value(num):\n" + "    if num >= 0:\n"
-        + "        return num\n");
+    parseModelFromStringAndExpectSuccess("""
+        def function_name(x):
+            print(x)
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        def function_name(x,y,z):
+            print(x,y,z)
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        def function_name(x,y,z=1):
+            print(x,y,z)
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        def absolute_value(num):
+            if num >= 0:
+                return num
+        """);
     
-    parseModelFromStringAndExpectSuccess("def absolute_value():\n" + "    return\n");
+    parseModelFromStringAndExpectSuccess("""
+        def absolute_value():
+            return
+        """);
   }
   
   // PEP 646: star annotations (unpacked TypeVarTuple)
   @Test
   public void parseStarAnnotations() {
-    parseModelFromStringAndExpectSuccess("def f(*args: *Ts):\n" + "    pass\n");
-    parseModelFromStringAndExpectSuccess("def f[*Ts](*args: *Ts) -> tuple[*Ts]:\n" + "    pass\n");
+    parseModelFromStringAndExpectSuccess("""
+        def f(*args: *Ts):
+            pass
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        def f[*Ts](*args: *Ts) -> tuple[*Ts]:
+            pass
+        """);
     parseModelFromStringAndExpectSuccess("type Row[*Ts] = tuple[int, *Ts]\n");
   }
   
@@ -408,8 +600,14 @@ public class PythonTest extends AbstractPythonTest {
   // calls as annotations
   @Test
   public void parseCallAnnotations() {
-    parseModelFromStringAndExpectSuccess("def f(x: make_type()):\n" + "    pass\n");
-    parseModelFromStringAndExpectSuccess("def g() -> type(None):\n" + "    pass\n");
+    parseModelFromStringAndExpectSuccess("""
+        def f(x: make_type()):
+            pass
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        def g() -> type(None):
+            pass
+        """);
     parseModelFromStringAndExpectSuccess("x: foo(1, b=2) = 1\n");
     parseModelFromStringAndExpectSuccess("x: mod.factory()[int] = 1\n");
   }
@@ -418,15 +616,30 @@ public class PythonTest extends AbstractPythonTest {
   @Test
   public void parseInvalidFunctionDeclaration() {
     //missing "def"
-    parseModelFromStringAndExpectFail(" function_name(x):\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+         function_name(x):
+            print(x)
+        """);
     // missing default value
-    parseModelFromStringAndExpectFail(" function_name(x=):\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+         function_name(x=):
+            print(x)
+        """);
     //missing function name
-    parseModelFromStringAndExpectFail("def (x):\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        def (x):
+            print(x)
+        """);
     //missing function parameters
-    parseModelFromStringAndExpectFail("def function_name:\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        def function_name:
+            print(x)
+        """);
     //missing ":"
-    parseModelFromStringAndExpectFail("def function_name(x)\n" + "    print(x)\n");
+    parseModelFromStringAndExpectFail("""
+        def function_name(x)
+            print(x)
+        """);
   }
   
   // valid lambda statement
@@ -599,13 +812,25 @@ public class PythonTest extends AbstractPythonTest {
   // valid class statements
   @Test
   public void parseValidClassFunction() {
-    parseModelFromStringAndExpectSuccess("class class_name:\n" + "    def function_name(x,y):\n"
-        + "        print(x,y)\n");
-    parseModelFromStringAndExpectSuccess("class class_name:\n" + "    def __init__(self,i=0):\n"
-        + "        self.id = i\n");
-    parseModelFromStringAndExpectSuccess("class myClass(MySuperClass):\n" + "    id=\"\"\n"
-        + "    def function_name(x,y):\n" + "        print(x,y)\n" + "        self.id=id\n"
-        + "    def function_name1(x,y):\n" + "        print(x,y)\n");
+    parseModelFromStringAndExpectSuccess("""
+        class class_name:
+            def function_name(x,y):
+                print(x,y)
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        class class_name:
+            def __init__(self,i=0):
+                self.id = i
+        """);
+    parseModelFromStringAndExpectSuccess("""
+        class myClass(MySuperClass):
+            id=""
+            def function_name(x,y):
+                print(x,y)
+                self.id=id
+            def function_name1(x,y):
+                print(x,y)
+        """);
     
   }
   
@@ -613,23 +838,34 @@ public class PythonTest extends AbstractPythonTest {
   @Test
   public void parseInvalidClassDeclaration() {
     //missing class name
-    parseModelFromStringAndExpectFail("class:\n" + "    count = 0\n" + "    list_x = []\n"
-        + "    def__init__(self, i):\n" + "        self.id=i\n" + "    	   e.count+=1\n"
-        + "    	   self.list_x.append(i)\n");
+    parseModelFromStringAndExpectFail("""
+        class:
+            count = 0
+            list_x = []
+            def__init__(self, i):
+                self.id=i
+                 e.count+=1
+                 self.list_x.append(i)
+        """);
   }
   
   /*===========================Other======================================*/
   @Test
   public void parseValidSingleLineComments() {
     parseModelFromStringAndExpectSuccess("#hello world\n");
-    parseModelFromStringAndExpectSuccess("#hello world\n" + "#this is another comment\n");
+    parseModelFromStringAndExpectSuccess("""
+        #hello world
+        #this is another comment
+        """);
   }
   
   @Test
   public void parseValidMultiLineStringLiterals() {
     parseModelFromStringAndExpectSuccess("'''Hello world'''\n");
-    parseModelFromStringAndExpectSuccess("'''This is another comment\n"
-        + "This is the second line of the comment'''\n");
+    parseModelFromStringAndExpectSuccess("""
+        '''This is another comment
+        This is the second line of the comment'''
+        """);
     parseModelFromStringAndExpectSuccess("\"\"\"Double quote multi line \n comment \"\"\"\n");
   }
   

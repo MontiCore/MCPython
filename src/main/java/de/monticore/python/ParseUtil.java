@@ -26,7 +26,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
 
 import static de.monticore.python._parser.PythonParser.getPreprocessedTokenStream;
 
@@ -60,8 +59,7 @@ public class ParseUtil {
             FileUtils.write(f, c, StandardCharsets.UTF_8);
             
             String fullContent = "";
-            List<Finding> errors = Log.getFindings().stream().filter(Finding::isError).collect(
-                Collectors.toList());
+            List<Finding> errors = Log.getFindings().stream().filter(Finding::isError).toList();
             if (!errors.isEmpty()) {
               List<Token> tokens = visualizeAllTokens(p);
               fullContent = visPreprocessedContent(tokens);
@@ -158,7 +156,7 @@ public class ParseUtil {
     System.out.println(String.format("%-" + 15 + "s", "errors"));
     
     var infos = Arrays.stream(parser.getParseInfo().getDecisionInfo()).sorted(Comparator.comparing(
-        di -> di.timeInPrediction)).collect(Collectors.toList());
+        di -> di.timeInPrediction)).toList();
     for (DecisionInfo decisionInfo : infos) {
       DecisionState ds = parser.getATN().getDecisionState(decisionInfo.decision);
       String rule = parser.getRuleNames()[ds.ruleIndex];

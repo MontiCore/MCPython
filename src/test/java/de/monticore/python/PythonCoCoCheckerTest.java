@@ -43,9 +43,17 @@ public class PythonCoCoCheckerTest {
   public void namesFromAliasesAndTypeAliasesExist() throws IOException {
     LogStub.init();
     Log.enableFailQuick(false);
-    String model = "type X = int\n" + "isinstance(v, X)\n" + "try:\n" + "    f()\n"
-        + "except E as e:\n" + "    print(e)\n" + "match p:\n" + "    case Point() as y:\n"
-        + "        print(y)\n";
+    String model = """
+        type X = int
+        isinstance(v, X)
+        try:
+            f()
+        except E as e:
+            print(e)
+        match p:
+            case Point() as y:
+                print(y)
+        """;
     List<String> unknown = runNameExistsCocoOnString(model).stream().filter(Finding::isError).map(
         Finding::getMsg).filter(m -> m.startsWith("Variable, Function or Class")).toList();
     // only the names that are really not defined in the model

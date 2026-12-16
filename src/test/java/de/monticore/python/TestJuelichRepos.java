@@ -11,7 +11,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,7 +30,7 @@ public class TestJuelichRepos {
     try (
         var s = Files.walk(file.toPath())
     ) {
-      for (var testPath : s.collect(Collectors.toList())) {
+      for (var testPath : s.toList()) {
         File testFile = testPath.toFile();
         if (!testFile.getName().endsWith(".py")) {
           continue;
@@ -60,7 +59,7 @@ public class TestJuelichRepos {
     try (
         var s = Files.walk(file.toPath())
     ) {
-      for (var testPath : s.collect(Collectors.toList())) {
+      for (var testPath : s.toList()) {
         File testFile = testPath.toFile();
         if (!testFile.getName().endsWith(".py")) {
           continue;
@@ -89,7 +88,7 @@ public class TestJuelichRepos {
     try (
         var s = Files.walk(file.toPath())
     ) {
-      for (var testPath : s.collect(Collectors.toList())) {
+      for (var testPath : s.toList()) {
         File testFile = testPath.toFile();
         if (!testFile.getName().endsWith(".py")) {
           continue;
@@ -118,7 +117,7 @@ public class TestJuelichRepos {
     try (
         var s = Files.walk(file.toPath())
     ) {
-      for (var testPath : s.collect(Collectors.toList())) {
+      for (var testPath : s.toList()) {
         File testFile = testPath.toFile();
         if (!testFile.getName().endsWith(".py")) {
           continue;

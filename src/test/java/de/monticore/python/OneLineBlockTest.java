@@ -18,8 +18,13 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class OneLineBlockTest {
   
-  private static final String MODEL = "class A: pass\n" + "class E(Exception): ...\n" + "try:\n"
-      + "    x = 1\n" + "except E: pass\n";
+  private static final String MODEL = """
+      class A: pass
+      class E(Exception): ...
+      try:
+          x = 1
+      except E: pass
+      """;
   
   @BeforeEach
   public void init() {
