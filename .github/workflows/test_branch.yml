@@ -60,6 +60,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0 # full history and all branches, as the comparison needs them
+          # the token can write to pull requests, and compareCoverage runs the build scripts of other branches;
+          # the comparison only uses local refs, and the gh steps get the token through GH_TOKEN
+          persist-credentials: false
       - name: Restore cached coverage results of the other branches
         # one entry per run; the newest earlier entry of this branch is restored (GitHub only shares caches within a
         # branch and from the default branch, and this workflow does not run on dev). compareCoverage checks a key per
