@@ -578,23 +578,36 @@ public class PythonTest extends AbstractPythonTest {
     parseModelFromStringAndExpectSuccess("type Row[*Ts] = tuple[int, *Ts]\n");
   }
   
-  // True/False are a PythonBasis override of BooleanLiteral, getValue() must still work
   @Test
   public void booleanLiteralValue() throws java.io.IOException {
     PythonMill.init();
     java.util.List<Boolean> values = new java.util.ArrayList<>();
-    de.monticore.python._visitor.PythonTraverser traverser = PythonMill.inheritanceTraverser();
-    traverser.add4MCCommonLiterals(
-        new de.monticore.literals.mccommonliterals._visitor.MCCommonLiteralsVisitor2() {
-          
-          @Override
-          public void visit(de.monticore.literals.mccommonliterals._ast.ASTBooleanLiteral node) {
-            values.add(node.getValue());
-          }
-          
-        });
+    de.monticore.python._visitor.PythonTraverser traverser = PythonMill.traverser();
+    traverser.add4PythonBasis(new de.monticore.pythonbasis._visitor.PythonBasisVisitor2() {
+      
+      @Override
+      public void visit(de.monticore.pythonbasis._ast.ASTBooleanLiteral node) {
+        values.add(node.getValue());
+      }
+      
+    });
     PythonMill.parser().parse_String("x = True\ny = False\n").get().accept(traverser);
     org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(true, false), values);
+  }
+  
+  // operators of other languages
+  @Test
+  public void parseInvalidOperators() {
+    for (String model : java.util.List.of("i++\n", "i--\n", "x = a && b\n", "x = a || b\n",
+        "x = !a\n", "x = a ? b : c\n", "x >>>= 1\n")) {
+      parseModelFromStringAndExpectFail(model);
+    }
+  }
+  
+  // null is a keyword in Java, but not in Python
+  @Test
+  public void parseNullAsName() {
+    parseModelFromStringAndExpectSuccess("null = a.null\n");
   }
   
   // calls as annotations

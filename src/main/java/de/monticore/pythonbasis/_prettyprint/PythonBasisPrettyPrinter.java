@@ -1,8 +1,14 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.pythonbasis._prettyprint;
 
+import de.monticore.pythonbasis._ast.ASTAdditiveExpression;
 import de.monticore.pythonbasis._ast.ASTArgument;
+import de.monticore.pythonbasis._ast.ASTComparisonExpression;
+import de.monticore.pythonbasis._ast.ASTInfixExpression;
+import de.monticore.pythonbasis._ast.ASTMultiplicativeExpression;
+import de.monticore.pythonbasis._ast.ASTShiftExpression;
 import de.monticore.pythonbasis._ast.ASTStringLiteralPython;
+import de.monticore.pythonbasis._ast.ASTUnaryExpression;
 import de.monticore.pythonbasis._ast.ASTVariableInit;
 import java.util.Iterator;
 import java.util.List;
@@ -15,11 +21,83 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     super(printer, printComments);
   }
   
+  // The operators are enum productions, which the generated printer does not support. (With
+  // terminals, operator:"+" | operator:"-", it would always print the first one.)
+  
+  @Override
+  public void handle(ASTUnaryExpression node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    getPrinter().print(switch (node.getOperator()) {
+      case PLUS -> "+";
+      case MINUS -> "-";
+      case TILDE -> "~";
+    });
+    node.getExpression().accept(getTraverser());
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+  
+  @Override
+  public void handle(ASTMultiplicativeExpression node) {
+    printInfix(node, switch (node.getOperator()) {
+      case STAR -> "*";
+      case AT -> "@";
+      case SLASH -> "/";
+      case SLASHSLASH -> "//";
+      case PERCENT -> "%";
+    });
+  }
+  
+  @Override
+  public void handle(ASTAdditiveExpression node) {
+    printInfix(node, switch (node.getOperator()) {
+      case PLUS -> "+";
+      case MINUS -> "-";
+    });
+  }
+  
+  @Override
+  public void handle(ASTShiftExpression node) {
+    printInfix(node, switch (node.getOperator()) {
+      case LTLT -> "<<";
+      case GTGT -> ">>";
+    });
+  }
+  
+  @Override
+  public void handle(ASTComparisonExpression node) {
+    String operator = switch (node.getOperator()) {
+      case LT -> "<";
+      case LTEQUALS -> "<=";
+      case GT -> ">";
+      case GTEQUALS -> ">=";
+      case EQUALSEQUALS -> "==";
+      case EXCLAMATIONMARKEQUALS -> "!=";
+      case IS -> "is ";
+      case IN -> "in ";
+    };
+    printInfix(node, (node.isNotIn() ? "not " : "") + operator + (node.isIsNot() ? "not " : ""));
+  }
+  
+  protected void printInfix(ASTInfixExpression node, String operator) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    node.getLeft().accept(getTraverser());
+    getPrinter().print(operator);
+    node.getRight().accept(getTraverser());
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+  
   /**
    * Prints an f-string with its prefix and its quotes. The generated printer printed only the
    * text of the token, from which the lexer removes the f and the closing quote (f'ab' was printed
-   * as 'ab), and an f-string of a single character with a space after the f (f 'a', which is not
-   * valid Python).
+   * as 'ab)).
    */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringPython node) {
@@ -31,10 +109,6 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
     else if (node.isPresentFDQStringPython()) {
       getPrinter().print("f" + node.getFDQStringPython() + "\" ");
-    }
-    else if (node.isPresentChar()) {
-      getPrinter().print("f\'" + node.getChar() + "\'" + " ");
-      
     }
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
@@ -64,9 +138,6 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
         getPrinter().print("\"" + node.getSourceStr() + "\"" + " ");
         
       }
-      else if (node.isPresentSourceChar()) {
-        getPrinter().print("\'" + node.getSourceChar() + "\'" + " ");
-      }
     }
     else if (node.isPresentFsource() && !(node.isPresentStringModifier() || hasSource)) {
       node.getFsource().accept(getTraverser());
@@ -79,7 +150,7 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   }
   
   private boolean hasSource(ASTStringLiteralPython node) {
-    return node.isPresentSourceStrPy() || node.isPresentSourceStr() || node.isPresentSourceChar();
+    return node.isPresentSourceStrPy() || node.isPresentSourceStr();
   }
   
   /**

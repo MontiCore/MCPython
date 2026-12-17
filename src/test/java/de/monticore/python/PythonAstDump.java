@@ -2,14 +2,9 @@
 package de.monticore.python;
 
 import de.monticore.ast.ASTNode;
-import de.monticore.expressions.assignmentexpressions._ast.ASTDecPrefixExpression;
-import de.monticore.expressions.assignmentexpressions._ast.ASTIncPrefixExpression;
-import de.monticore.expressions.commonexpressions._ast.*;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
 import de.monticore.expressions.expressionsbasis._ast.ASTLiteralExpression;
 import de.monticore.expressions.expressionsbasis._ast.ASTNameExpression;
-import de.monticore.literals.mccommonliterals._ast.ASTNatLiteral;
-import de.monticore.literals.mccommonliterals._ast.ASTStringLiteral;
 import de.monticore.literals.mcliteralsbasis._ast.ASTLiteral;
 import de.monticore.python._ast.*;
 import de.monticore.pythonbasis._ast.*;
@@ -55,10 +50,7 @@ public class PythonAstDump {
   }
   
   protected String name(String name) {
-    return switch (name) {
-      case "None", "True", "False" -> name;
-      default -> node("Name", name);
-    };
+    return node("Name", name);
   }
   
   protected String qualifiedName(ASTPyQualifiedName qualified) {
@@ -139,7 +131,7 @@ public class PythonAstDump {
       }
       case ASTRaiseStatement s -> {
         String exception = s.isPresentExpression() ? expression(s.getExpression()) : NONE;
-        yield node("Raise", exception, s.isPresentName() ? name(s.getName()) : NONE);
+        yield node("Raise", exception, s.isPresentCause() ? expression(s.getCause()) : NONE);
       }
       case ASTDeleteStatement s -> node("Delete", list(s.getExpressionList(), this::expression));
       case ASTAssertStatement s -> {
@@ -442,6 +434,7 @@ public class PythonAstDump {
       case ASTQualifiedTypeAnnotation a -> qualifiedName(a.getType());
       case ASTStringTypeAnnotation a -> literal(a.getStringLiteralPython());
       case ASTEllipsisTypeAnnotation a -> "Ellipsis";
+      case ASTNoneTypeAnnotation a -> "None";
       case ASTStarredTypeAnnotation a -> node("Starred", annotation(a.getTypeAnnotation()));
       case ASTAlternativeTypeAnnotation a -> node("BinOp", annotation(a.getLhs()), "BitOr",
           annotation(a.getRhs()));
@@ -523,9 +516,6 @@ public class PythonAstDump {
   }
   
   protected String expression(ASTExpression expression) {
-    if (comparisonOperator(expression) != null) {
-      return comparison(expression);
-    }
     if (binaryOperator(expression) != null) {
       return binary(binaryOperator(expression), (ASTInfixExpression) expression);
     }
@@ -536,23 +526,25 @@ public class PythonAstDump {
       case ASTFieldAccessExpression e -> node("Attribute", expression(e.getExpression()), e
           .getName());
       case ASTCallExpression e -> call(expression(e.getExpression()), e.getArguments());
-      case ASTArrayAccessExpression e -> node("Subscript", expression(e.getExpression()),
-          expression(e.getIndexExpression()));
       case ASTIndexExpression e -> {
         List<String> indices = e.getIndexExpressionInnerList().stream().map(this::index).toList();
         yield node("Subscript", expression(e.getExpression()), tupleOrSingle(indices, e
             .isPresentTuple()));
       }
-      case ASTMinusPrefixExpression e -> unary("USub", e.getExpression());
-      case ASTPlusPrefixExpression e -> unary("UAdd", e.getExpression());
-      case ASTDecPrefixExpression e -> node("UnaryOp", "USub", unary("USub", e.getExpression()));
-      case ASTIncPrefixExpression e -> node("UnaryOp", "UAdd", unary("UAdd", e.getExpression()));
-      case ASTBooleanNotExpression e -> unary("Invert", e.getExpression());
-      case ASTBitwiseOnesComplimentExpression e -> unary("Invert", e.getExpression());
+      case ASTUnaryExpression e -> {
+        String operator = switch (e.getOperator()) {
+          case MINUS -> "USub";
+          case PLUS -> "UAdd";
+          case TILDE -> "Invert";
+        };
+        yield unary(operator, e.getExpression());
+      }
+      case ASTComparisonExpression e -> comparison(e);
       case ASTNotExpression e -> unary("Not", e.getExpression());
       case ASTAndExpression e -> node("BoolOp", "And", list(operands(e)));
       case ASTOrExpression e -> node("BoolOp", "Or", list(operands(e)));
-      case ASTTernaryOperatorExpression e -> conditional(e);
+      case ASTConditionalExpression e -> node("IfExp", expression(e.getCondition()), expression(e
+          .getThenExpression()), expression(e.getElseExpression()));
       case ASTLambdaExpression e -> node("Lambda", parameters(e.getFunctionParameters()
           .getFunctionParameterList()), expression(e.getExpression()));
       case ASTPyAssignmentExpression e -> node("NamedExpr", name(e.getVariable()), expression(e
@@ -566,47 +558,50 @@ public class PythonAstDump {
   
   protected String binaryOperator(ASTExpression expression) {
     return switch (expression) {
-      case ASTPlusExpression e -> "Add";
-      case ASTMinusExpression e -> "Sub";
-      case ASTMultExpression e -> "Mult";
-      case ASTDivideExpression e -> "Div";
-      case ASTModuloExpression e -> "Mod";
-      case ASTIntegerDivisionExpression e -> "FloorDiv";
-      case ASTMatrixMultiplicationExpression e -> "MatMult";
-      case ASTIntegerPowExpression e -> "Pow";
+      case ASTMultiplicativeExpression e -> switch (e.getOperator()) {
+        case STAR -> "Mult";
+        case AT -> "MatMult";
+        case SLASH -> "Div";
+        case SLASHSLASH -> "FloorDiv";
+        case PERCENT -> "Mod";
+      };
+      case ASTAdditiveExpression e -> e.getOperator() == ASTAdditiveOperator.PLUS ? "Add" : "Sub";
+      case ASTShiftExpression e -> e.getOperator() == ASTShiftOperator.LTLT ? "LShift" : "RShift";
+      case ASTPowerExpression e -> "Pow";
       case ASTBitwiseAndExpression e -> "BitAnd";
       case ASTBitwiseOrExpression e -> "BitOr";
       case ASTBitwiseXOrExpression e -> "BitXor";
-      case ASTBitwiseLeftShiftExpression e -> "LShift";
-      case ASTBitwiseRightShiftExpression e -> "RShift";
       default -> null;
     };
   }
   
-  protected String comparisonOperator(ASTExpression expression) {
-    return switch (expression) {
-      case ASTEqualsExpression e -> "Eq";
-      case ASTNotEqualsExpression e -> "NotEq";
-      case ASTLessThanExpression e -> "Lt";
-      case ASTLessEqualExpression e -> "LtE";
-      case ASTGreaterThanExpression e -> "Gt";
-      case ASTGreaterEqualExpression e -> "GtE";
-      case ASTIsExpression e -> "Is";
-      case ASTInExpression e -> "In";
-      case ASTNotInExpression e -> "NotIn";
-      default -> null;
+  protected String comparisonOperator(ASTComparisonExpression e) {
+    // the grammar also accepts "a not < b" and "a in not b"
+    if (e.isNotIn() && e.getOperator() != ASTComparisonOperator.IN || e.isIsNot() && e.getOperator()
+        != ASTComparisonOperator.IS) {
+      return "?Operator";
+    }
+    return switch (e.getOperator()) {
+      case EQUALSEQUALS -> "Eq";
+      case EXCLAMATIONMARKEQUALS -> "NotEq";
+      case LT -> "Lt";
+      case LTEQUALS -> "LtE";
+      case GT -> "Gt";
+      case GTEQUALS -> "GtE";
+      case IS -> e.isNegated() ? "IsNot" : "Is";
+      case IN -> e.isNegated() ? "NotIn" : "In";
     };
   }
   
   /** a < b < c is one node with two operators. */
-  protected String comparison(ASTExpression expression) {
+  protected String comparison(ASTComparisonExpression expression) {
     List<String> operators = new ArrayList<>();
     List<String> comparators = new ArrayList<>();
     ASTExpression left = expression;
-    while (comparisonOperator(left) != null) {
-      operators.add(comparisonOperator(left));
-      comparators.add(expression(((ASTInfixExpression) left).getRight()));
-      left = ((ASTInfixExpression) left).getLeft();
+    while (left instanceof ASTComparisonExpression comparison) {
+      operators.add(comparisonOperator(comparison));
+      comparators.add(expression(comparison.getRight()));
+      left = comparison.getLeft();
     }
     Collections.reverse(operators);
     Collections.reverse(comparators);
@@ -624,18 +619,6 @@ public class PythonAstDump {
       result.add(expression(left));
     }
     result.add(expression(expression.getRight()));
-    return result;
-  }
-  
-  /** a if b else c if d else e: every further part belongs to the last else. */
-  protected String conditional(ASTTernaryOperatorExpression e) {
-    List<ASTExpression> conditions = e.getConditionList();
-    List<ASTExpression> orElse = e.getElseExpressionList();
-    String result = expression(orElse.getLast());
-    for (int i = conditions.size() - 1; i >= 0; i--) {
-      ASTExpression then = i == 0 ? e.getThenExpression() : orElse.get(i - 1);
-      result = node("IfExp", expression(conditions.get(i)), expression(then), result);
-    }
     return result;
   }
   
@@ -696,14 +679,14 @@ public class PythonAstDump {
   
   protected String literal(ASTLiteral literal) {
     return switch (literal) {
-      case ASTNatLiteral l -> integer(l.getDigits(), 10);
+      case ASTIntegerLiteral l -> integer(l.getDigits(), 10);
       case ASTHexNumberLiteral l -> integer(l.getHexNumberToken().substring(2), 16);
       case ASTPyFloatLiteral l -> number("Float", l.getPyFloat());
       case ASTFloatWithExponentLiteral l -> number("Float", l.getFloatWithExponent());
       case ASTImaginaryNumberLiteral l -> number("Imaginary", imaginaryDigits(l));
       case ASTBooleanLiteral l -> l.getValue() ? "True" : "False";
+      case ASTNoneLiteral l -> "None";
       case ASTEllipsisLiteral l -> "Ellipsis";
-      case ASTStringLiteral l -> "Str";
       case ASTMultiLineStringLiteral l -> string(l.isPresentStringModifier() ? l.getStringModifier()
           : null);
       case ASTMultiLineFStringLiteral l -> "FStr";
@@ -762,9 +745,6 @@ public class PythonAstDump {
   }
   
   protected String imaginaryDigits(ASTImaginaryNumberLiteral l) {
-    if (l.isPresentDigitsPart()) {
-      return l.getDigitsPart();
-    }
     if (l.isPresentDigits()) {
       return l.getDigits();
     }
@@ -786,7 +766,6 @@ public class PythonAstDump {
   protected String strings(ASTStringsLiteralPython strings) {
     List<String> kinds = new ArrayList<>();
     strings.getStringLiteralPythonList().forEach(s -> kinds.add(literal(s)));
-    strings.getStringLiteralList().forEach(s -> kinds.add(literal(s)));
     strings.getMultiLineStringLiteralList().forEach(s -> kinds.add(literal(s)));
     strings.getMultiLineFStringLiteralList().forEach(s -> kinds.add(literal(s)));
     strings.getFStringPythonList().forEach(s -> kinds.add("FStr"));

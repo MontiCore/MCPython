@@ -7,9 +7,8 @@ import de.monticore.python._cocos.PythonCoCoChecker;
 public class PythonTool extends PythonToolTOP {
   
   /**
-   * Runs the CoCos that never reject valid Python. There are none yet: NoInvalidExpressionUsedCoCo
-   * was removed, because "--x", "++x" and "x++ + y" are valid Python (repeated signs). Most other
-   * CoCos of this language also reject valid Python, see Python.md.
+   * Runs the CoCos that never reject valid Python. There are none yet: most CoCos
+   * of this language also reject valid Python, see Python.md.
    */
   public void runDefaultCoCos(ASTPythonScript ast) {
     PythonCoCoChecker checker = new PythonCoCoChecker();

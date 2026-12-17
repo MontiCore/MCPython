@@ -1,12 +1,7 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python;
 
-import de.monticore.expressions.assignmentexpressions._cocos.AssignmentExpressionsASTDecPrefixExpressionCoCo;
-import de.monticore.expressions.assignmentexpressions._cocos.AssignmentExpressionsASTDecSuffixExpressionCoCo;
-import de.monticore.expressions.assignmentexpressions._cocos.AssignmentExpressionsASTIncPrefixExpressionCoCo;
-import de.monticore.expressions.assignmentexpressions._cocos.AssignmentExpressionsASTIncSuffixExpressionCoCo;
 import de.monticore.python._ast.ASTPythonScript;
-import de.monticore.python._cocos.NoInvalidExpressionUsedCoCo;
 import de.monticore.python._cocos.PythonCoCoChecker;
 import de.monticore.python._cocos.PythonExpressionCoco;
 import de.monticore.python._cocos.PythonFunctionArgumentSizeCoco;
@@ -24,16 +19,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class PythonCoCoCheckerTest {
-  
-  // NoInvalidExpressionUsedCoCo is not part of the default CoCos, so it is run on its own
-  @Test
-  public void parseInvalidExpressionsFromComponentGrammar() throws IOException {
-    LogStub.init();
-    Log.enableFailQuick(false);
-    for (String model : List.of("i++\n", "i--\n", "--i\n", "++i\n")) {
-      assertFalse(runInvalidExpressionCocoOnString(model).isEmpty(), model);
-    }
-  }
   
   // repeated signs are valid Python, also if they look like the increment of other languages
   @Test
@@ -130,19 +115,6 @@ public class PythonCoCoCheckerTest {
     PythonMill.scopesGenitorDelegator().createFromAST(ast);
     PythonCoCoChecker checker = new PythonCoCoChecker();
     checker.addCoCo(new PythonVariableOrFunctionOrClassExistsCoco());
-    checker.checkAll(ast);
-    return new ArrayList<>(Log.getFindings());
-  }
-  
-  private List<Finding> runInvalidExpressionCocoOnString(String model) throws IOException {
-    Log.clearFindings();
-    ASTPythonScript ast = new PythonParser().parse_String(model).get();
-    NoInvalidExpressionUsedCoCo coco = new NoInvalidExpressionUsedCoCo();
-    PythonCoCoChecker checker = new PythonCoCoChecker();
-    checker.addCoCo((AssignmentExpressionsASTDecPrefixExpressionCoCo) coco);
-    checker.addCoCo((AssignmentExpressionsASTIncPrefixExpressionCoCo) coco);
-    checker.addCoCo((AssignmentExpressionsASTDecSuffixExpressionCoCo) coco);
-    checker.addCoCo((AssignmentExpressionsASTIncSuffixExpressionCoCo) coco);
     checker.checkAll(ast);
     return new ArrayList<>(Log.getFindings());
   }

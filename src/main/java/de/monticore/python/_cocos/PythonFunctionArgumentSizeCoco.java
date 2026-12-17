@@ -1,9 +1,9 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._cocos;
 
-import de.monticore.expressions.commonexpressions._ast.ASTCallExpression;
-import de.monticore.expressions.commonexpressions._ast.ASTFieldAccessExpression;
-import de.monticore.expressions.commonexpressions._cocos.CommonExpressionsASTCallExpressionCoCo;
+import de.monticore.pythonbasis._ast.ASTCallExpression;
+import de.monticore.pythonbasis._ast.ASTFieldAccessExpression;
+import de.monticore.pythonbasis._cocos.PythonBasisASTCallExpressionCoCo;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
 import de.monticore.expressions.expressionsbasis._ast.ASTNameExpression;
 import de.monticore.pythonbasis._ast.ASTArgument;
@@ -17,7 +17,7 @@ import de.se_rwth.commons.logging.Log;
 import java.util.List;
 import java.util.Optional;
 
-public class PythonFunctionArgumentSizeCoco implements CommonExpressionsASTCallExpressionCoCo {
+public class PythonFunctionArgumentSizeCoco implements PythonBasisASTCallExpressionCoCo {
   
   @Override
   public void check(ASTCallExpression node) {

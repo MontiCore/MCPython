@@ -3,14 +3,16 @@ package de.monticore;
 
 import de.monticore.MultilineString;
 import de.monticore.expressions.*;
-import de.monticore.literals.MCCommonLiterals;
 import de.monticore.symbols.OOSymbols;
 
+/**
+ * The expressions, literals, parameters and annotations of Python.
+ * Only ExpressionsBasis is reused: CommonExpressions, AssignmentExpressions and MCCommonLiterals bring the operators,
+ * priorities and keywords of Java (&&, !, ?:, ++, null), which are not valid in Python or bind differently.
+ */
 grammar PythonBasis extends MultilineString,
-                        MCCommonLiterals,
-                        CommonExpressions,
-                        AssignmentExpressions,
-                               OOSymbols{
+                        ExpressionsBasis,
+                        OOSymbols {
 
   /*====================================== Tokens ======================================*/
   @Override
@@ -37,7 +39,6 @@ grammar PythonBasis extends MultilineString,
   token MultiLineFStringToken = (('f'|'F') ("\'\'\'") .*? ("\'\'\'")) |((DoubleQuoteMultilineFStringDelimiter .*? DoubleQuoteMultilineStringDelimiter));
 
   //Double quoted Strings "Text"
-  @Override
   token String = '"' (StringDQCharactersPython)? '"' : {setText(getText().substring(1, getText().length() - 1));};
 
   fragment token StringDQCharactersPython
@@ -74,25 +75,22 @@ grammar PythonBasis extends MultilineString,
 
   // === number tokens for python ===
 
-  token FloatWithExponent = (DigitsPart | PyFloat) ('e'|'E') ('+' | '-')? DigitsPart;
-  FloatWithExponentLiteral implements NumericLiteral <100> = FloatWithExponent;
-
+  // PEP 515: underscores in numeric literals. Technically the first digit must be nonzero except for 0(_0)*
+  token Digits = DigitsPart;
+  fragment token DigitsPart = '0'..'9' ('_'? '0'..'9')*;
   token PyFloat = DigitsPart? '.' DigitsPart | DigitsPart '.';
-  PyFloatLiteral implements NumericLiteral <200> = PyFloat;
-
-  // PEP 515
-  token DigitsPart = Digit ('_'? Digit)*;
-
+  token FloatWithExponent = (DigitsPart | PyFloat) ('e'|'E') ('+' | '-')? DigitsPart;
   token HexNumberToken = '0' 'x' ('0'..'9' | 'a'..'f' | 'A'..'F')+;
-  // PEP 515: Underscores in Numeric Literals
-  @Override
-  token Digits
-    = Digit ('_'?  Digit)*; // technically the first digit must be nonzero except for 0(_0)*
 
   /*====================================== Literals ======================================*/
 
+  interface NumericLiteral extends Literal;
+
+  IntegerLiteral implements NumericLiteral <100> = Digits;
   HexNumberLiteral implements NumericLiteral <100> = HexNumberToken;
-  ImaginaryNumberLiteral implements NumericLiteral <100> = {noSpace(2)}? (DigitsPart| Digits | PyFloat | FloatWithExponent) (key("j") | key("J"));
+  PyFloatLiteral implements NumericLiteral <100> = PyFloat;
+  FloatWithExponentLiteral implements NumericLiteral <100> = FloatWithExponent;
+  ImaginaryNumberLiteral implements NumericLiteral <200> = {noSpace(2)}? (Digits | PyFloat | FloatWithExponent) (key("j") | key("J"));
 
   //Literals for Datastructures
   ArrayLiteral implements Literal = "[" (VariableInit || ",")* ","? "]" ;
@@ -108,83 +106,125 @@ grammar PythonBasis extends MultilineString,
   MultiLineStringLiteral implements Literal = (StringModifier)? MultiLineStringToken;
   MultiLineFStringLiteral implements Literal = (StringModifier)? MultiLineFStringToken;
 
-  //Char is necessary because single quoted characters will be recognized as char tokens not string tokens,
-  // as char is imported from MCCommonLiterals.mc4
-  StringLiteralPython implements Literal, SignedLiteral =
+  StringLiteralPython implements Literal =
           (
               StringModifier?
-              (sourceStrPy:StringPython | sourceStr:String |sourceChar:Char)
+              (sourceStrPy:StringPython | sourceStr:String)
           )
           | fsource: FStringPython;
 
-  StringsLiteralPython implements Literal <200> = (StringLiteralPython | StringLiteral | MultiLineStringLiteral | MultiLineFStringLiteral | FStringPython)+;
+  StringsLiteralPython implements Literal <200> = (StringLiteralPython | MultiLineStringLiteral | MultiLineFStringLiteral | FStringPython)+;
 
-  FStringPython =  (FSQStringPython | FDQStringPython | ("f"|"F") Char);
+  FStringPython = FSQStringPython | FDQStringPython;
   StringModifier = /*{cmpTokenRegEx(1, "(r|b|u|R|B|U)+")}?*/ type:Name;
 
-  // boolean literals for python
-  @Override
-  BooleanLiteral implements Literal, SignedLiteral =
-      source:["True" | "False"];
+  BooleanLiteral implements Literal = source:["True" | "False"];
+  NoneLiteral implements Literal = "None";
 
   // https://docs.python.org/dev/library/constants.html#Ellipsis
   EllipsisLiteral implements Literal = "...";
   splittoken "...";
 
   /*====================================== Expressions ======================================*/
-  //Spreadlist expression
-  SpreadListExpression implements Expression = "*" Expression;
-  SpreadMappingExpression implements Expression = "**" Expression;
+  /**
+   * The operators of Python, a higher priority binds tighter:
+   * https://docs.python.org/3/reference/expressions.html#operator-precedence
+   *
+   *    5  assignments, generator expression, := (below all operators)
+   *   15  *a, **a
+   *   20  lambda
+   *   30  a if b else c         right associative
+   *   40  or
+   *   50  and
+   *   60  not a
+   *   70  in, not in, is, is not, <, <=, >, >=, !=, ==
+   *   80  |
+   *   90  ^
+   *  100  &
+   *  110  <<, >>
+   *  120  +, -
+   *  130  *, @, /, //, %
+   *  140  +a, -a, ~a
+   *  150  **                    right associative, binds tighter than the sign on its left: -a ** b is -(a ** b)
+   *  160  await a
+   *  170  a[b], a(b), a.b
+   *
+   * Operators of the same level must be in one production. The parser generator gives every production a level of
+   * its own, even if the priorities are the same number, so with one production for + and one for -, a - b + c would
+   * be a - (b + c).
+   */
+  interface InfixExpression = left:Expression right:Expression;
+
+  // ( a )
+  BracketExpression implements Expression <310> = "(" Expression ")";
+
+  // a.b, a(b), a[b], a[b:c]
+  FieldAccessExpression implements Expression <170> = Expression "." Name;
+  CallExpression implements Expression <170> = Expression Arguments;
+  IndexExpression implements Expression <170> = Expression "[" (IndexExpressionInner || ",")+ tuple:","? "]";
+
+  AwaitExpression implements Expression <160> = "await" Expression;
+
+  PowerExpression implements Expression <150>, InfixExpression = <rightassoc> left:Expression "**" right:Expression;
+
+  enum UnaryOperator = "-" | "+" | "~";
+  UnaryExpression implements Expression <140> = operator:UnaryOperator Expression;
+
+  enum MultiplicativeOperator = "*" | "@" | "/" | "//" | "%";
+  MultiplicativeExpression implements Expression <130>, InfixExpression =
+      left:Expression operator:MultiplicativeOperator right:Expression;
+
+  enum AdditiveOperator = "+" | "-";
+  AdditiveExpression implements Expression <120>, InfixExpression =
+      left:Expression operator:AdditiveOperator right:Expression;
+
+  enum ShiftOperator = "<<" | ">>";
+  ShiftExpression implements Expression <110>, InfixExpression =
+      left:Expression operator:ShiftOperator right:Expression;
+
+  BitwiseAndExpression implements Expression <100>, InfixExpression = left:Expression "&" right:Expression;
+  BitwiseXOrExpression implements Expression <90>, InfixExpression = left:Expression "^" right:Expression;
+  BitwiseOrExpression implements Expression <80>, InfixExpression = left:Expression "|" right:Expression;
+
+  // a < b < c is Comparison(Comparison(a, b), c), and (a < b) < c has a BracketExpression on the left.
+  // The "not" belongs to "not in" and "is not". The grammar also accepts it with the other operators (a not < b).
+  enum ComparisonOperator = "<" | "<=" | ">" | ">=" | "==" | "!=" | "is" | "in";
+  ComparisonExpression implements Expression <70>, InfixExpression =
+      left:Expression notIn:["not"]? operator:ComparisonOperator isNot:["not"]? right:Expression;
+  astrule ComparisonExpression = method public boolean isNegated() {
+    return isNotIn() || isIsNot();
+  };
+
+  NotExpression implements Expression <60> = "not" Expression;
+  AndExpression implements Expression <50>, InfixExpression = left:Expression "and" right:Expression;
+  OrExpression implements Expression <40>, InfixExpression = left:Expression "or" right:Expression;
+
+  ConditionalExpression implements Expression <30> = <rightassoc>
+      thenExpression:Expression "if" condition:Expression "else" elseExpression:Expression;
+
+  scope LambdaExpression implements Expression <20> = "lambda" FunctionParameters ":" Expression;
+
+  SpreadListExpression implements Expression <15> = "*" Expression;
+  SpreadMappingExpression implements Expression <15> = "**" Expression;
   splittoken "**";
 
-  // ternary-operator expression
-  TernaryOperatorExpression implements Expression <200> = thenExpression:Expression ( "if" condition:Expression
-                                       "else" elseExpression:Expression )+ ;
-
-  //mathematical expression
-  IntegerDivisionExpression implements Expression <165>, InfixExpression = left:Expression  operator:"//" right:Expression ;
-  IntegerPowExpression implements Expression <195>, InfixExpression = left:Expression operator:"**" right:Expression ;
-  MatrixMultiplicationExpression implements Expression <200>, InfixExpression = left:Expression operator:"@" right:Expression;
-
-  //logical expressions
-  AndExpression implements Expression <120>, InfixExpression = left:Expression operator:"and" right:Expression ;
-  OrExpression implements Expression <117>, InfixExpression = left:Expression operator:"or" right:Expression ;
-  NotExpression implements Expression <10> = "not" Expression ;
-  IsExpression implements Expression <130>, InfixExpression = left:Expression operator:"is" right:Expression ;
-  InExpression implements Expression <195>, InfixExpression = left:Expression operator:"in" right:Expression ;
-  NotInExpression implements Expression <195>, InfixExpression = left:Expression operator:"not" "in" right:Expression; // TODO: set operator to "not in" programmatically
-
-  //Bitwise expressions
-  BitwiseAndExpression implements Expression <120>, InfixExpression = left:Expression operator:"&" right:Expression;
-  BitwiseOrExpression implements Expression <120>, InfixExpression = left:Expression operator:"|" right:Expression;
-  BitwiseXOrExpression implements Expression <120>, InfixExpression = left:Expression operator:"^" right:Expression;
-  BitwiseLeftShiftExpression implements Expression <120>, InfixExpression = left:Expression operator:"<<" right:Expression;
-  BitwiseRightShiftExpression implements Expression <120>, InfixExpression = left:Expression operator:">>" right:Expression;
-
-  BitwiseOnesComplimentExpression implements Expression <120> = "~" Expression;
-
-  // lambda expression
-  scope LambdaExpression implements Expression = "lambda" FunctionParameters ":" Expression ;
-  AppliedLambdaExpression implements Expression = "(" LambdaExpression ")" "(" Expression ")" ;
+  // Walrus operator
+  PyAssignmentExpression implements Expression <5> = variable:Name operator:":=" right:Expression;
 
   //Assignment expressions
-  AnnotatedAssignmentExpression implements Expression <60> = <rightassoc>
+  AnnotatedAssignmentExpression implements Expression <5> = <rightassoc>
       left:Expression
       ":" annotated: TypeAnnotation
       "=" right:Expression trailingComma:[","]?;
-  @Override
-  AssignmentExpression implements Expression <60> = <rightassoc>
+  AssignmentExpression implements Expression <5> = <rightassoc>
       left:Expression
       operator: [ "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|="
-                | "^=" | ">>=" | ">>>=" | "<<=" | "%=" | "**=" | "@=" | "//="]
+                | "^=" | ">>=" | "<<=" | "%=" | "**=" | "@=" | "//="]
       right:Expression trailingComma:[","]?;
 
-  UnpackingAssignmentExpression implements Expression <60> = <rightassoc>
+  UnpackingAssignmentExpression implements Expression <5> = <rightassoc>
     "(" left:Expression ("," left:Expression)* trailingComma:","? ")" "="
     right: Expression;
-
-  // 6.3.3 - Slicing
-  IndexExpression implements Expression = Expression "[" (IndexExpressionInner || ",")+ tuple:","? "]";
 
   // slice_item
   interface IndexExpressionInner;
@@ -192,18 +232,11 @@ grammar PythonBasis extends MultilineString,
   SimpleIndex implements IndexExpressionInner = Expression;
   ProperSlice implements IndexExpressionInner = lower:Expression? ":" upper:Expression? (":" stride:Expression?)?;
 
-  // Walrus operator
-  PyAssignmentExpression implements Expression = variable:Name operator:":=" right:Expression;
-
-  //Await expression
-  AwaitExpression implements Expression = "await" Expression;
-
   // List/Set/Dict comprehension
   ListComprehensionExpression implements Expression = "[" Expression "for" ForControl GeneratorFilter* "]";
   SetComprehensionExpression implements Expression = "{" Expression "for" ForControl GeneratorFilter* "}";
   DictComprehensionExpression implements Expression = "{" Name ":" Expression "for" ForControl GeneratorFilter* "}";
-  GeneratorExpression implements Expression = Expression "for" ForControl GeneratorFilter* ;
-
+  GeneratorExpression implements Expression <5> = Expression "for" ForControl GeneratorFilter* ;
 
   ForControl = ForList "in" ForIterable;
 
@@ -229,6 +262,7 @@ grammar PythonBasis extends MultilineString,
   CommaTypeAnnotation       implements TypeAnnotation <60> = <rightassoc> lhs:TypeAnnotation "," rhs:TypeAnnotation trailingComma:","?;
   ListTypeAnnotation        implements TypeAnnotation <100> = "[" TypeAnnotation? "]";
   EllipsisTypeAnnotation    implements TypeAnnotation <100> = "...";
+  NoneTypeAnnotation        implements TypeAnnotation <100> = "None";
   // PEP 646: unpacked TypeVarTuple, e.g. def f(*args: *Ts) or class C[*Ts]
   StarredTypeAnnotation     implements TypeAnnotation <100> = "*" TypeAnnotation;
   // call used as an annotation, e.g. def f(x: make_type()) or def g() -> type(None)

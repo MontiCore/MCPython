@@ -35,10 +35,8 @@ They have to be added to a `PythonCoCoChecker` explicitly.
 
 | CoCo | Valid Python that it reports |
 |---|---|
-| `NoInvalidExpressionUsedCoCo` | `y = --x`, `y = x++ + z` |
 | `CallExpressionAfterFunctionDeclarationCoco` | `def f(): return g()` before `def g(): ...` |
 | `UseClassAfterClassDeclarationCoco` | `def f(): return A()` before `class A: ...` |
-| `JavaBooleanExpressionCoco` | `y = ~x` |
 | `PythonDuplicateFunctionAndClassCoco` | `@property` with `@x.setter`, a class defined twice |
 | `PythonExpressionCoco` | `await g()`, docstrings (only warnings) |
 | `PythonFunctionArgumentSizeCoco` | `f(1, 2, 3)` for `def f(*args)`, `f(**d)` |
@@ -52,37 +50,33 @@ They have to be added to a `PythonCoCoChecker` explicitly.
 This Coco checks whether a function is called after being declared. It compares the positions of the call and the declaration.  
 Functions imported from other files are excluded from this check, as their position is no longer relevant.
 
-#### 2. JavaBooleanExpressionCoco
-This Coco blocks all Java-style boolean operators. Symbols such as `&&` and `||`, which represent the logical operators `and` and `or` in Java, cannot be used in Python.  
-This Coco blocks such expressions and returns the error `InvalidBooleanExpression`, along with the symbol and its location.
-
-#### 3. PythonDuplicateFunctionCoco
+#### 2. PythonDuplicateFunctionCoco
 This Coco detects whether functions are defined more than once in a Python file.  
 If duplicate function names are found, it returns an error. Function overloading is not supported in this project, as explained in the Evaluation Section.
 
-#### 4. PythonExpressionCoco
+#### 3. PythonExpressionCoco
 This Coco checks all expressions that stand alone on a line to determine whether they are call or assignment expressions.  
 If the expression is neither, it returns a warning for having no effect. If an invalid assignment is found (e.g., without a proper variable declaration), it returns an error.  
 This prevents unnecessary statements with no purpose.
 
-#### 5. PythonFunctionArgumentSizeCoco
+#### 4. PythonFunctionArgumentSizeCoco
 This Coco verifies that a function is called with the correct number of arguments.  
 It ensures that the number of arguments provided matches the minimum and maximum defined in the function declaration, including optional parameters.
 
-#### 6. PythonFunctionOrClassDeclarationInStatementBlockCoco
+#### 5. PythonFunctionOrClassDeclarationInStatementBlockCoco
 This Coco prohibits declaring functions or classes inside control structures such as `if`, `for`, or `while` blocks.  
 An error is returned if this rule is violated.
 
-#### 7. PythonFunctionDuplicateParameterNameCoco
+#### 6. PythonFunctionDuplicateParameterNameCoco
 This Coco checks for duplicate parameter names in a function definition.  
 If two parameters share the same name, an error is returned, indicating a duplicate parameter name and its position.
 
-#### 8. PythonBasisLambdaDuplicateParameterNameCoco
+#### 7. PythonBasisLambdaDuplicateParameterNameCoco
 This Coco performs the same check as the previous one but for lambda expressions.
 It is defined in the PythonBasis grammar (`de.monticore.pythonbasis._cocos`).  
 If duplicate parameter names are found, an error is returned along with the position of the issue.
 
-#### 9. PythonVariableOrFunctionOrClassExistsCoco
+#### 8. PythonVariableOrFunctionOrClassExistsCoco
 This Coco verifies that any variable, function, or class being used actually exists.  
 It checks the symbol table to confirm whether the referenced symbol has already been defined.
 

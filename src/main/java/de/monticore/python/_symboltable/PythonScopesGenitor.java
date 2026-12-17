@@ -1,8 +1,8 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._symboltable;
 
-import de.monticore.expressions.assignmentexpressions._ast.ASTAssignmentExpression;
-import de.monticore.expressions.commonexpressions._ast.ASTFieldAccessExpression;
+import de.monticore.pythonbasis._ast.ASTAssignmentExpression;
+import de.monticore.pythonbasis._ast.ASTFieldAccessExpression;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
 import de.monticore.python._ast.*;
 import de.monticore.symbols.basicsymbols._symboltable.VariableSymbol;

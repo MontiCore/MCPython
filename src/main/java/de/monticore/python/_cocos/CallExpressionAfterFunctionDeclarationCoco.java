@@ -1,8 +1,8 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._cocos;
 
-import de.monticore.expressions.commonexpressions._ast.ASTCallExpression;
-import de.monticore.expressions.commonexpressions._cocos.CommonExpressionsASTCallExpressionCoCo;
+import de.monticore.pythonbasis._ast.ASTCallExpression;
+import de.monticore.pythonbasis._cocos.PythonBasisASTCallExpressionCoCo;
 import de.monticore.expressions.expressionsbasis._ast.ASTNameExpression;
 import de.monticore.python._symboltable.IPythonScope;
 import de.monticore.symbols.basicsymbols._symboltable.FunctionSymbol;
@@ -12,7 +12,7 @@ import de.se_rwth.commons.logging.Log;
 import java.util.Optional;
 
 public class CallExpressionAfterFunctionDeclarationCoco implements
-    CommonExpressionsASTCallExpressionCoCo {
+    PythonBasisASTCallExpressionCoCo {
   
   @Override
   public void check(ASTCallExpression node) {
