@@ -14,10 +14,18 @@
 //                           (what parses or round trips on dev / the parent but not here, for the pull request
 //                           comment) and report.md (parsing and round trip of every branch, by chapter, Python
 //                           version and section, and per sample)
+//   pythonPairwise          like pythonCoverage, but on generated samples: every expression kind in every context
+//                           (src/test/python/pairwise_samples.py); report: build/reports/pythonPairwise.md
+//   pythonStdlib            like pythonCoverage, but on the standard library of CPython (cloned at a pinned tag into the
+//                           Gradle user home); report: build/reports/pythonStdlib.md
 //
 // Options:  -PcoverageBranches=dev,foo   use only these branches instead of all remote branches
 //           -PcoverageParent=foo         the parent branch (default: dev); in CI the environment variable
 //                                        COVERAGE_PARENT, set to the base branch of the open pull request
+//           -PpythonExecutable=python3.15  the Python of pythonPairwise and pythonStdlib (default: python); samples
+//                                        that it rejects are left out, so use the newest version
+//           -PcpythonDir=...             an existing CPython checkout for pythonStdlib
+//           -PstdlibTests                also the tests of the standard library (Lib/test)
 //
 // None of these tasks is part of `build`.
 
@@ -340,30 +348,100 @@ def configureCoverageTest = { Test t, String name ->
   }
 }
 
+// writes the report of a coverage task: what does not parse, and the round trips. Returns the lines.
+def writeCoverageReport = { String title, String taskName, File samplesRoot, File reportFile ->
+  def resultsDir = layout.buildDirectory.dir("test-results/$taskName").get().asFile
+  Map<String, Boolean> results = readResults(resultsDir)
+  Map<String, Boolean> roundTrips = readResults(resultsDir, true)
+  List<String> lines = [("## $title: ${results.count { it.value }}/${results.size()}, " +
+      "round trip: ${roundTrips.count { it.value }} 🔁").toString(), ""]
+  lines.addAll(notParsedReport(["Not parsed": results], samplesRoot, "Not parsed"))
+  lines.add("")
+  lines.addAll(roundTripReport(roundTrips))
+  reportFile.parentFile.mkdirs()
+  reportFile.setText(lines.join("\n") + "\n", "UTF-8")
+  lines
+}
+
 tasks.register('pythonCoverage', Test) {
   description = "Parses all Python coverage samples of this branch and records which ones the grammar supports."
   configureCoverageTest(it, 'pythonCoverage')
   inputs.dir(coverageSamplesDir)
 
-  def resultsDir = layout.buildDirectory.dir("test-results/pythonCoverage").get().asFile
   def reportFile = layout.buildDirectory.file("reports/pythonCoverage.md").get().asFile
   def samplesRoot = file(coverageSamplesDir)
   outputs.file(reportFile) // so the report is also there when the results come from the build cache
   doLast {
-    Map<String, Boolean> results = readResults(resultsDir)
-    Map<String, Boolean> roundTrips = readResults(resultsDir, true)
-    List<String> lines = [("## Python coverage: ${results.count { it.value }}/${results.size()}, " +
-        "round trip: ${roundTrips.count { it.value }} 🔁").toString(), ""]
-    lines.addAll(notParsedReport(["Not parsed": results], samplesRoot, "Not parsed"))
-    lines.add("")
-    lines.addAll(roundTripReport(roundTrips))
-    def report = lines.join("\n") + "\n"
-    reportFile.parentFile.mkdirs()
-    reportFile.text = report
-    logger.lifecycle("\n" + report)
+    List<String> lines = writeCoverageReport("Python coverage", 'pythonCoverage', samplesRoot, reportFile)
+    logger.lifecycle("\n" + lines.join("\n") + "\n")
     logger.lifecycle("Report written to $reportFile")
   }
 }
+
+// ---- larger corpora: samples written by a script in src/test/python ----
+def pythonExecutable = providers.gradleProperty("pythonExecutable").getOrElse("python")
+def cpythonTag = "v3.15.2" // the version of the sample references, see the README
+def cpythonDir = file(providers.gradleProperty("cpythonDir")
+    .getOrElse(new File(gradle.gradleUserHomeDir, "mcpython/cpython-$cpythonTag").absolutePath))
+def stdlibTests = providers.gradleProperty("stdlibTests").isPresent()
+
+// registers <name>Samples (runs the script) and <name> (parses the samples and does the round trips)
+def registerCorpus = { String name, String title, String script, int timeoutSeconds, Closure<List<String>> scriptArguments ->
+  def samples = layout.buildDirectory.dir("$name-samples").get().asFile
+  def samplesTask = tasks.register("${name}Samples") {
+    description = "Writes the samples of $name with $script."
+    group = "verification"
+    outputs.upToDateWhen { false } // depends on the installed Python
+    doLast {
+      deleteDir(samples)
+      samples.mkdirs()
+      def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/$script"] + scriptArguments(samples),
+          coverageProjectDir, false)
+      if (r.exit != 0) throw new GradleException("$script failed:\n${r.out}")
+      logger.lifecycle(r.out)
+    }
+  }
+  tasks.register(name, Test) {
+    description = "$title: parses generated or external samples and records which ones the grammar supports."
+    configureCoverageTest(it, name)
+    dependsOn samplesTask
+    testLogging.events = [] // thousands of samples, see the report
+    testLogging.showExceptions = false
+    systemProperty "pythonCoverage.root", samples.absolutePath
+    systemProperty "pythonCoverage.timeout", timeoutSeconds
+    inputs.dir(samples).withPropertyName("samples").withPathSensitivity(PathSensitivity.RELATIVE)
+    def reportFile = layout.buildDirectory.file("reports/${name}.md").get().asFile
+    outputs.file(reportFile)
+    doLast {
+      List<String> lines = writeCoverageReport(title, name, samples, reportFile)
+      logger.lifecycle("\n" + lines.first())
+      logger.lifecycle("Report written to $reportFile")
+    }
+  }
+}
+
+registerCorpus('pythonPairwise', 'Pairwise combinations', 'pairwise_samples.py', 10) { File samples ->
+  [samples.absolutePath]
+}
+registerCorpus('pythonStdlib', "Standard library of CPython $cpythonTag", 'stdlib_samples.py', 120) { File samples ->
+  [new File(cpythonDir, "Lib").absolutePath, samples.absolutePath] + (stdlibTests ? ["--with-tests"] : [])
+}
+
+tasks.register('cloneCpython') {
+  description = "Clones the standard library of CPython $cpythonTag for pythonStdlib (outside of this repository)."
+  group = "verification"
+  onlyIf { !new File(cpythonDir, "Lib").isDirectory() }
+  doLast {
+    cpythonDir.parentFile.mkdirs()
+    [["git", "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", cpythonTag,
+      "https://github.com/python/cpython.git", cpythonDir.absolutePath],
+     ["git", "-C", cpythonDir.absolutePath, "sparse-checkout", "set", "Lib"]].each { List<String> command ->
+      def r = coverageRun(command, coverageProjectDir, false)
+      if (r.exit != 0) throw new GradleException("${command.join(' ')} failed:\n${r.out}")
+    }
+  }
+}
+tasks.named('pythonStdlibSamples') { dependsOn 'cloneCpython' }
 
 tasks.register('collectCoverageSamples') {
   description = "Collects the Python coverage samples of this branch and of all other remote branches into build/coverage-samples/."

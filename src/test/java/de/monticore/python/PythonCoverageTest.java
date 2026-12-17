@@ -65,7 +65,11 @@ public class PythonCoverageTest {
   static final Path ROOT = Paths.get(System.getProperty("pythonCoverage.root",
       "src/test/resources/python-coverage"));
   
-  static final Duration TIMEOUT = Duration.ofSeconds(10);
+  /**
+   * The time for parsing one file; can be overridden (in seconds) with the system property
+   * {@code pythonCoverage.timeout}.
+   */
+  static final Duration TIMEOUT = Duration.ofSeconds(Long.getLong("pythonCoverage.timeout", 10));
   
   /** The round trip parses twice and pretty prints, so it gets twice the time of parsing. */
   static final Duration ROUND_TRIP_TIMEOUT = TIMEOUT.multipliedBy(2);

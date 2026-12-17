@@ -13,7 +13,12 @@ That's why these tests do not run in the normal `test` task and never fail the b
 | `gradlew compareCoverage` | Collects the samples of the current branch **and** of every other remote branch (a sample added on a parallel branch is run too), and runs them against the grammar of every branch. Writes two reports to `build/reports/compareCoverage/`. `summary.md` lists what parses or round trips on `dev` or on the parent branch but not on the current branch. `report.md` has the full tables: parsing and round trip of every branch side by side, by chapter, Python version and section, then the samples whose result differs between branches and all samples (🆕 marks samples that don't exist on a branch). Fails if a sample that parses on `dev` or on the parent branch no longer parses, or if its round trip works there but no longer on the current branch. Deleting a sample doesn't hide this: samples of `dev` and the parent are always run. It also fails if a parser on the current branch hangs and doesn't stop after its timeout: the following samples of that run are then skipped ("not run"). On other branches, "not run" samples count as unknown (neither parsed nor lost). |
 | `gradlew compareCoverage -PcoverageParent=foo` | The same, with `foo` as the parent branch. Without it, the parent is `dev`. Git history can't tell whether a branch was forked from another one or the other way round, so the parent is never guessed. |
 | `gradlew compareCoverage -PcoverageBranches=dev,foo` | The same, but uses only the listed branches (plus the parent). |
+| `gradlew pythonPairwise` | The same as `pythonCoverage`, but for generated samples: every expression kind in every context (`src/test/python/pairwise_samples.py`). Report: `build/reports/pythonPairwise.md`. |
+| `gradlew pythonStdlib` | The same as `pythonCoverage`, but for the standard library of CPython, which is cloned at a pinned tag into the Gradle user home (or taken from `-PcpythonDir`). `-PstdlibTests` adds its tests. Report: `build/reports/pythonStdlib.md`. |
 | `gradlew checkPythonSamples` | Checks that every sample of the current branch is valid Python (`python -m compileall` in the Docker image `python:3.15-slim`). Needs a running Docker. Fails if a sample is not valid Python. |
+
+`pythonPairwise` and `pythonStdlib` need a Python (`-PpythonExecutable`, default `python`).
+Samples that this Python rejects are left out, so use the newest version.
 
 A file counts as supported if it parses without errors and an AST is returned (no symbol table, no CoCos).
 Its round trip works if the pretty printed file parses again to an equal AST (as in `PrettyPrinterTest`).
@@ -36,6 +41,7 @@ the chapter, then the section, named after the section titles (not the numbers, 
 | `expressions/` | [6. Expressions](https://docs.python.org/3.15/reference/expressions.html) |
 | `simple_statements/` | [7. Simple statements](https://docs.python.org/3.15/reference/simple_stmts.html) |
 | `compound_statements/` | [8. Compound statements](https://docs.python.org/3.15/reference/compound_stmts.html) |
+| `edge_cases/` | no chapter: combinations and borders of features that are easy to get wrong (precedence, tokens without space between them, names that look like keywords, bare tuples, assignment targets, layout). The header names the section of the main feature. |
 
 Example: `compound_statements/try/except_star.py`. A feature goes where the current reference describes it.
 
