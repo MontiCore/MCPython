@@ -48,18 +48,21 @@ jobs:
 
   # Grammar coverage: compares which Python samples parse on this branch and on every other remote branch
   # (see src/test/resources/python-coverage/README.md). A separate job, so it also runs when `build` fails.
-  # Fails only if a sample that parses on dev or on the parent branch no longer parses on this branch.
+  # Fails only if a sample that parses or round trips on dev or on the parent branch no longer does on this branch.
   python-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # one nested build per branch without cached results; guards against a hanging build
     permissions:
       contents: read
-      pull-requests: read # to find the base branch of the open pull request (the parent branch)
+      pull-requests: write # to find the open pull request (its base branch is the parent branch) and comment on it
     steps:
       - name: Checkout project sources
         uses: actions/checkout@v4
         with:
           fetch-depth: 0 # full history and all branches, as the comparison needs them
+          # the token can write to pull requests, and compareCoverage runs the build scripts of other branches;
+          # the comparison only uses local refs, and the gh steps get the token through GH_TOKEN
+          persist-credentials: false
       - name: Restore cached coverage results of the other branches
         # one entry per run; the newest earlier entry of this branch is restored (GitHub only shares caches within a
         # branch and from the default branch, and this workflow does not run on dev). compareCoverage checks a key per
@@ -83,22 +86,64 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          base=$(gh pr view "$GITHUB_REF_NAME" --json baseRefName,state -q 'select(.state == "OPEN") | .baseRefName' 2>/dev/null || true)
-          echo "Parent branch: ${base:-dev (default)}"
+          read -r pr base < <(gh pr view "$GITHUB_REF_NAME" --json number,baseRefName,state \
+            -q 'select(.state == "OPEN") | "\(.number) \(.baseRefName)"' 2>/dev/null || true) || true # no pull request: empty
+          echo "Pull request: ${pr:-none}, parent branch: ${base:-dev (default)}"
           # without an open pull request, compareCoverage uses dev itself (also when this is dev)
           if [ -n "$base" ]; then echo "COVERAGE_PARENT=$base" >> "$GITHUB_ENV"; fi
+          if [ -n "$pr" ]; then echo "COVERAGE_PR=$pr" >> "$GITHUB_ENV"; fi
       - name: Compare coverage with all branches
         run: gradle compareCoverage ${{env.GRADLE_CLI_OPTS}}
       - name: Coverage report
-        # its own step, so the report can be read without scrolling through the build output of all branches;
-        # also added to the job summary
+        # its own step, so the summary can be read without scrolling through the build output of all branches;
+        # the full report goes to the job summary
         if: always() # also show the report when the comparison found files that no longer parse
         run: |
           if [ -f build/reports/compareCoverage/report.md ]; then
-            cat build/reports/compareCoverage/report.md
+            cat build/reports/compareCoverage/summary.md
             cat build/reports/compareCoverage/report.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No coverage report was created, see the log of the 'Compare coverage with all branches' step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the coverage report
+        # the full report (tables of all branches and samples), linked from the pull request comment
+        id: upload-report
+        if: always() && hashFiles('build/reports/compareCoverage/report.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-report
+          path: build/reports/compareCoverage/*.md
+          retention-days: 30
+      - name: Comment on the pull request
+        # one comment per pull request (found by the marker in its first line), updated by every run: what works on
+        # dev or the parent but not on this branch, and links to the full report
+        if: always() && env.COVERAGE_PR != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
+        run: |
+          marker='<!-- python-coverage -->'
+          body="$RUNNER_TEMP/python-coverage-comment.md"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "$marker"
+            if [ -f build/reports/compareCoverage/summary.md ]; then
+              cat build/reports/compareCoverage/summary.md
+            else
+              echo "⚠️ No coverage report was created for ${GITHUB_SHA::7}, see the [run]($run_url)."
+            fi
+            echo
+            links="[run summary]($run_url)"
+            if [ -n "$ARTIFACT_URL" ]; then links="[full report]($ARTIFACT_URL) (Markdown, all branches and samples) · $links"; fi
+            echo "<sub>$links · commit ${GITHUB_SHA::7}</sub>"
+          } > "$body"
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/issues/$COVERAGE_PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id")
+          id=${ids%%$'\n'*} # the first one
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$COVERAGE_PR/comments" -F "body=@$body" > /dev/null
           fi
       - name: Save coverage results of the other branches
         # also when the comparison failed: the results of the other branches are still valid, and without them every

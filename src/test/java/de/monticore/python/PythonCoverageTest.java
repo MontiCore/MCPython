@@ -2,6 +2,7 @@
 package de.monticore.python;
 
 import de.monticore.python._ast.ASTPythonScript;
+import de.monticore.python._parser.PythonParser;
 import de.se_rwth.commons.logging.Finding;
 import de.se_rwth.commons.logging.Log;
 import org.junit.jupiter.api.Assumptions;
@@ -16,21 +17,24 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static de.monticore.runtime.junit.PrettyPrinterTester.testPrettyPrinter;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -45,6 +49,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * The tests are grouped as chapter -> section -> file. The name of each file test is always the
  * full relative path (e.g. {@code compound_statements/try/except_star.py}), because the branch
  * comparison matches results by that name.
+ * <p>
+ * Every file that parses also gets a pretty printer round trip (as in {@link PrettyPrinterTest}), a
+ * test of its own named after the file plus {@link #ROUND_TRIP}. It is skipped if the file does not
+ * parse, so the parse results
+ * stay comparable across branches.
  */
 @Tag("coverage")
 public class PythonCoverageTest {
@@ -58,8 +67,17 @@ public class PythonCoverageTest {
   
   static final Duration TIMEOUT = Duration.ofSeconds(10);
   
+  /** The round trip parses twice and pretty prints, so it gets twice the time of parsing. */
+  static final Duration ROUND_TRIP_TIMEOUT = TIMEOUT.multipliedBy(2);
+  
   /** How long a timed-out parser may take to stop before the following tests are skipped. */
   static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
+  
+  /** Suffix of the name of a round-trip test; gradle/python-coverage.gradle relies on it. */
+  static final String ROUND_TRIP = " [round trip]";
+  
+  /** The files whose parse test passed, so their round-trip test runs. */
+  static final Set<String> parsedFiles = ConcurrentHashMap.newKeySet();
   
   @TestFactory
   List<DynamicNode> pythonCoverage() throws IOException {
@@ -84,6 +102,8 @@ public class PythonCoverageTest {
         for (String file : section.getValue()) {
           URI source = ROOT.resolve(file).toUri(); // lets the IDE open the sample from the test
           tests.add(DynamicTest.dynamicTest(file, source, () -> assertParses(file)));
+          tests.add(DynamicTest.dynamicTest(file + ROUND_TRIP, source, () -> assertRoundTrip(
+              file)));
         }
         sections.add(DynamicContainer.dynamicContainer(section.getKey(), tests));
       }
@@ -114,53 +134,102 @@ public class PythonCoverageTest {
   // Gradle 8.5 (used in CI) cannot map an AssertionFailedError without expected/actual values and
   // logs every error message twice.
   static void assertParses(String file) throws InterruptedException {
-    if (leakedParser != null) {
-      Assumptions.abort("Not run: the parser of " + leakedParser
-          + " did not stop after its timeout");
-    }
+    abortIfParserLeaked();
     Path path = ROOT.resolve(file);
-    PythonMill.init();
-    Log.init();
-    Log.enableFailQuick(false);
+    initLanguage();
+    Optional<ASTPythonScript> ast = runWithTimeout(file, TIMEOUT, file + " does not parse",
+        "parsing", () -> PythonMill.parser().parse(path.toAbsolutePath().toString()));
     
-    Optional<ASTPythonScript> ast;
-    // a daemon thread, so a parser that never stops does not keep the test JVM alive
-    ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-      Thread t = new Thread(r, "coverage-parser");
-      t.setDaemon(true);
-      return t;
-    });
-    try {
-      Future<Optional<ASTPythonScript>> future = executor.submit(() -> PythonMill.parser().parse(
-          path.toAbsolutePath().toString()));
-      try {
-        ast = future.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-      }
-      catch (TimeoutException e) {
-        future.cancel(true);
-        executor.shutdownNow();
-        if (!executor.awaitTermination(STOP_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
-          leakedParser = file;
-        }
-        throw new AssertionError(file + " does not parse: parsing took longer than " + TIMEOUT
-            .toSeconds() + "s");
-      }
-      catch (ExecutionException e) {
-        throw new AssertionError(file + " does not parse: the parser threw " + e.getCause(), e
-            .getCause());
-      }
-    }
-    finally {
-      executor.shutdownNow();
-    }
-    
-    String errors = Log.getFindings().stream().filter(Finding::isError).map(Finding::toString)
-        .collect(Collectors.joining("\n"));
+    String errors = errors();
     if (Log.getErrorCount() > 0) {
       throw new AssertionError(file + " does not parse:\n" + errors);
     }
     if (ast.isEmpty()) {
       throw new AssertionError(file + " does not parse: no AST was returned");
+    }
+    parsedFiles.add(file);
+  }
+  
+  /**
+   * The pretty printer round trip of {@code PrettyPrinterTest}: parses the file, pretty prints it,
+   * parses the printed model and compares the ASTs (PrettyPrinterTester).
+   */
+  static void assertRoundTrip(String file) throws InterruptedException, IOException {
+    abortIfParserLeaked();
+    if (!parsedFiles.contains(file)) {
+      Assumptions.abort("Not run: " + file + " does not parse");
+    }
+    // decoded like the parser reads a file: invalid UTF-8 (e.g. a Latin-1 sample) is replaced
+    String model = new String(Files.readAllBytes(ROOT.resolve(file)), StandardCharsets.UTF_8);
+    String failure = file + " fails the pretty printer round trip";
+    initLanguage();
+    runWithTimeout(file, ROUND_TRIP_TIMEOUT, failure, "the round trip", () -> {
+      PythonParser parser = PythonMill.parser();
+      String[] printed = { null };
+      try {
+        testPrettyPrinter(model, parser, m -> parser.parse_String(m).map(
+            PrettyPrinterTest::withoutTrailingEmptyStatements), ast -> printed[0] = PythonMill
+                .prettyPrint(ast, true), m -> true);
+      }
+      catch (AssertionError e) {
+        // a plain AssertionError with the findings and the printed model, see assertParses
+        String details = errors().isEmpty() ? "" : "\n" + errors();
+        if (printed[0] != null) {
+          details += "\n--- pretty printed ---\n" + printed[0];
+        }
+        throw new AssertionError(failure + ": " + e.getMessage() + details);
+      }
+      return null;
+    });
+  }
+  
+  static void abortIfParserLeaked() {
+    if (leakedParser != null) {
+      Assumptions.abort("Not run: the parser of " + leakedParser
+          + " did not stop after its timeout");
+    }
+  }
+  
+  static void initLanguage() {
+    PythonMill.init();
+    Log.init();
+    Log.enableFailQuick(false);
+  }
+  
+  static String errors() {
+    return Log.getFindings().stream().filter(Finding::isError).map(Finding::toString).collect(
+        Collectors.joining("\n"));
+  }
+  
+  /**
+   * Runs the task in a daemon thread, so a parser that never stops does not keep the test JVM
+   * alive, and fails with {@code failure} if it takes longer than {@code timeout} or throws. An
+   * {@link AssertionError} of the task is passed on unchanged.
+   */
+  static <T> T runWithTimeout(String file, Duration timeout, String failure, String what,
+      Callable<T> task) throws InterruptedException {
+    // no ExecutorService: its close() would wait for a parser that never stops
+    FutureTask<T> future = new FutureTask<>(task);
+    Thread thread = new Thread(future, "coverage-parser");
+    thread.setDaemon(true);
+    thread.start();
+    try {
+      return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    }
+    catch (TimeoutException e) {
+      future.cancel(true);
+      thread.join(STOP_TIMEOUT.toMillis());
+      if (thread.isAlive()) {
+        leakedParser = file;
+      }
+      throw new AssertionError(failure + ": " + what + " took longer than " + timeout.toSeconds()
+          + "s");
+    }
+    catch (ExecutionException e) {
+      if (e.getCause() instanceof AssertionError assertionError) {
+        throw assertionError;
+      }
+      throw new AssertionError(failure + ": " + what + " threw " + e.getCause(), e.getCause());
     }
   }
   

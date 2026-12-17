@@ -9,16 +9,19 @@ That's why these tests do not run in the normal `test` task and never fail the b
 
 | Command | What it does |
 |---|---|
-| `gradlew pythonCoverage` | Parses every file here (one JUnit test per file). Failures are recorded, not fatal. Report: `build/reports/pythonCoverage/index.html`, and `build/reports/pythonCoverage.md` with the samples that don't parse, grouped by section (most unparsed samples first). |
-| `gradlew compareCoverage` | Collects the samples of the current branch **and** of every other remote branch (a sample added on a parallel branch is run too), and runs them against the grammar of every branch. Prints the coverage per branch and a table of the samples whose result differs between branches (🆕 marks samples that don't exist on a branch), and the samples that don't parse on the current branch, like `pythonCoverage`. Fails if a sample that parses on `dev` or on the parent branch no longer parses. Deleting a sample doesn't hide this: samples of `dev` and the parent are always run. It also fails if a parser on the current branch hangs and doesn't stop after its timeout: the following samples of that run are then skipped ("not run"). On other branches, "not run" samples count as unknown (neither parsed nor lost). |
+| `gradlew pythonCoverage` | Parses every file here (one JUnit test per file), and runs a pretty printer round trip for every file that parses (a test of its own, `<file> [round trip]`). Failures are recorded, not fatal. Report: `build/reports/pythonCoverage/index.html`, and `build/reports/pythonCoverage.md` with the samples that don't parse, grouped by section (most unparsed samples first), and the round trips per section (🔁 works, 💔 fails). |
+| `gradlew compareCoverage` | Collects the samples of the current branch **and** of every other remote branch (a sample added on a parallel branch is run too), and runs them against the grammar of every branch. Writes two reports to `build/reports/compareCoverage/`. `summary.md` lists what parses or round trips on `dev` or on the parent branch but not on the current branch. `report.md` has the full tables: parsing and round trip of every branch side by side, by chapter, Python version and section, then the samples whose result differs between branches and all samples (🆕 marks samples that don't exist on a branch). Fails if a sample that parses on `dev` or on the parent branch no longer parses, or if its round trip works there but no longer on the current branch. Deleting a sample doesn't hide this: samples of `dev` and the parent are always run. It also fails if a parser on the current branch hangs and doesn't stop after its timeout: the following samples of that run are then skipped ("not run"). On other branches, "not run" samples count as unknown (neither parsed nor lost). |
 | `gradlew compareCoverage -PcoverageParent=foo` | The same, with `foo` as the parent branch. Without it, the parent is `dev`. Git history can't tell whether a branch was forked from another one or the other way round, so the parent is never guessed. |
 | `gradlew compareCoverage -PcoverageBranches=dev,foo` | The same, but uses only the listed branches (plus the parent). |
 | `gradlew checkPythonSamples` | Checks that every sample of the current branch is valid Python (`python -m compileall` in the Docker image `python:3.15-slim`). Needs a running Docker. Fails if a sample is not valid Python. |
 
-A file counts as supported if it parses without errors and an AST is returned (no symbol table, no CoCos, no pretty printing).
+A file counts as supported if it parses without errors and an AST is returned (no symbol table, no CoCos).
+Its round trip works if the pretty printed file parses again to an equal AST (as in `PrettyPrinterTest`).
 
 **CI:** the `python-coverage` job in `.github/workflows/test_branch.yml` runs `compareCoverage` on every push (except to `dev`)
-and adds the report to the job summary. The parent branch is the base branch of the open pull request (`dev` without one). It can also be started by hand with "Run workflow" in the Actions tab.
+and adds the full report to the job summary and as the artifact `python-coverage-report`.
+With an open pull request, it also keeps one comment there up to date: `summary.md` and a link to the full report.
+The parent branch is the base branch of the open pull request (`dev` without one). It can also be started by hand with "Run workflow" in the Actions tab.
 The workflow `.github/workflows/check_python_samples.yml` runs `checkPythonSamples` on every push that changes samples (except to `dev`), and can be started by hand too.
 The results of the other branches are cached (in `build/coverage-base-cache/`, one entry per branch commit) until that branch, the samples or the test change.
 
