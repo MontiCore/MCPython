@@ -9,6 +9,7 @@ import de.monticore.python._ast.ASTPythonScript;
 import de.monticore.python._cocos.NoInvalidExpressionUsedCoCo;
 import de.monticore.python._cocos.PythonCoCoChecker;
 import de.monticore.python._cocos.PythonExpressionCoco;
+import de.monticore.python._cocos.PythonFunctionArgumentSizeCoco;
 import de.monticore.python._cocos.PythonVariableOrFunctionOrClassExistsCoco;
 import de.monticore.python._parser.PythonParser;
 import de.se_rwth.commons.logging.Finding;
@@ -101,6 +102,24 @@ public class PythonCoCoCheckerTest {
       assertTrue(findings.stream().noneMatch(f -> names.stream().anyMatch(n -> f.getMsg().contains(
           n))), findings.toString());
     }
+  }
+  
+  // the scope of a function body has no name, which made the CoCo throw
+  @Test
+  public void argumentSizeOfNestedFunction() throws IOException {
+    LogStub.init();
+    Log.enableFailQuick(false);
+    PythonMill.reset();
+    PythonMill.init();
+    ASTPythonScript ast = PythonMill.parser().parse_String(
+        "def f():\n    def g(a): pass\n    g(1)\n    g()\n").get();
+    PythonMill.scopesGenitorDelegator().createFromAST(ast);
+    Log.clearFindings();
+    PythonCoCoChecker checker = new PythonCoCoChecker();
+    checker.addCoCo(new PythonFunctionArgumentSizeCoco());
+    checker.checkAll(ast);
+    // only g() has too few arguments
+    assertEquals(1, Log.getErrorCount());
   }
   
   private List<Finding> runNameExistsCocoOnString(String model) throws IOException {

@@ -27,7 +27,9 @@ public class PythonFunctionArgumentSizeCoco implements CommonExpressionsASTCallE
       FunctionSymbol symbol = optionalFunctionSymbol.get();
       
       // can not check parameter size for builtin functions
-      if (symbol.getEnclosingScope().getName().equals("__builtin__")) {
+      // (the scope of a function body has no name, so getName would throw for a nested function)
+      if (symbol.getEnclosingScope().isPresentName() && symbol.getEnclosingScope().getName().equals(
+          "__builtin__")) {
         return;
       }
       

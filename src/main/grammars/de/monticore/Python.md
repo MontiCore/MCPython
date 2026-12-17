@@ -41,7 +41,7 @@ They have to be added to a `PythonCoCoChecker` explicitly.
 | `JavaBooleanExpressionCoco` | `y = ~x` |
 | `PythonDuplicateFunctionAndClassCoco` | `@property` with `@x.setter`, a class defined twice |
 | `PythonExpressionCoco` | `await g()`, docstrings (only warnings) |
-| `PythonFunctionArgumentSizeCoco` | `f(1, 2, 3)` for `def f(*args)`, `f(**d)`; throws an exception if the called function is nested in another one |
+| `PythonFunctionArgumentSizeCoco` | `f(1, 2, 3)` for `def f(*args)`, `f(**d)` |
 | `PythonFunctionOrClassDeclarationInStatementBlockCoco` | `if x:` with a `def` in its block |
 | `PythonVariableOrFunctionOrClassExistsCoco` | `print(1)`, `x = None` |
 | `SelfParameterIsFirstCoCo` | `@staticmethod` with `def m(x, self)` |
