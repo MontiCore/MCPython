@@ -16,8 +16,9 @@ That's why these tests do not run in the normal `test` task and never fail the b
 | `gradlew pythonPairwise` | The same as `pythonCoverage`, but for generated samples: every expression kind in every context (`src/test/python/pairwise_samples.py`). Report: `build/reports/pythonPairwise.md`. |
 | `gradlew pythonStdlib` | The same as `pythonCoverage`, but for the standard library of CPython, which is cloned at a pinned tag into the Gradle user home (or taken from `-PcpythonDir`). `-PstdlibTests` adds its tests. Report: `build/reports/pythonStdlib.md`. |
 | `gradlew checkPythonSamples` | Checks that every sample of the current branch is valid Python (`python -m compileall` in the Docker image `python:3.15-slim`). Needs a running Docker. Fails if a sample is not valid Python. |
+| `gradlew pythonAst` | Compares the AST of the coverage and pairwise samples (with `-PastStdlib` also of the standard library) with the syntax tree of CPython. The round trip cannot find a wrong tree, because it only reads its own output. The content of strings and f-strings is not compared, and `match` has no mapping yet. Reports: `build/reports/pythonAst-comparison/`. |
 
-`pythonPairwise` and `pythonStdlib` need a Python (`-PpythonExecutable`, default `python`).
+`pythonPairwise`, `pythonStdlib` and `pythonAst` need a Python (`-PpythonExecutable`, default `python`).
 Samples that this Python rejects are left out, so use the newest version.
 
 A file counts as supported if it parses without errors and an AST is returned (no symbol table, no CoCos).

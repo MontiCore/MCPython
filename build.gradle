@@ -48,7 +48,7 @@ repositories {
 test {
   useJUnitPlatform {
     // grammar coverage tests run in their own task, see pythonCoverage
-    excludeTags "coverage"
+    excludeTags "coverage", "astComparison"
   }
   testLogging {
     exceptionFormat = 'full'

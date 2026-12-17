@@ -18,14 +18,17 @@
 //                           (src/test/python/pairwise_samples.py); report: build/reports/pythonPairwise.md
 //   pythonStdlib            like pythonCoverage, but on the standard library of CPython (cloned at a pinned tag into the
 //                           Gradle user home); report: build/reports/pythonStdlib.md
+//   pythonAst               compares the AST of the coverage and pairwise samples with the syntax tree of CPython and
+//                           reports the differences in build/reports/pythonAst-comparison/, without failing the build
 //
 // Options:  -PcoverageBranches=dev,foo   use only these branches instead of all remote branches
 //           -PcoverageParent=foo         the parent branch (default: dev); in CI the environment variable
 //                                        COVERAGE_PARENT, set to the base branch of the open pull request
-//           -PpythonExecutable=python3.15  the Python of pythonPairwise and pythonStdlib (default: python); samples
+//           -PpythonExecutable=python3.15  the Python of pythonPairwise, pythonStdlib and pythonAst (default: python); samples
 //                                        that it rejects are left out, so use the newest version
 //           -PcpythonDir=...             an existing CPython checkout for pythonStdlib
 //           -PstdlibTests                also the tests of the standard library (Lib/test)
+//           -PastStdlib                  pythonAst also compares the standard library
 //
 // None of these tasks is part of `build`.
 
@@ -333,12 +336,12 @@ def roundTripReport = { Map<String, Boolean> roundTrips ->
   lines
 }
 
-def configureCoverageTest = { Test t, String name ->
+def configureCoverageTest = { Test t, String name, String tag = "coverage" ->
   t.group = "verification"
   t.testClassesDirs = sourceSets.test.output.classesDirs
   t.classpath = sourceSets.test.runtimeClasspath
   t.useJUnitPlatform {
-    includeTags "coverage"
+    includeTags tag
   }
   t.ignoreFailures = true
   t.reports.junitXml.outputLocation.set(layout.buildDirectory.dir("test-results/$name"))
@@ -442,6 +445,39 @@ tasks.register('cloneCpython') {
   }
 }
 tasks.named('pythonStdlibSamples') { dependsOn 'cloneCpython' }
+
+// ---- comparison with the syntax tree of CPython ----
+tasks.register('pythonAst', Test) {
+  description = "Compares the AST of the samples that parse with the syntax tree of CPython."
+  configureCoverageTest(it, 'pythonAst', 'astComparison')
+  // a failure is a broken setup here: different trees are only reported
+  ignoreFailures = false
+  List<String> corpora = ['pythonPairwise']
+  if (providers.gradleProperty("astStdlib").isPresent()) corpora.add('pythonStdlib')
+  dependsOn corpora.collect { "${it}Samples".toString() }
+  List<File> folders = [file(coverageSamplesDir)] + corpora.collect { layout.buildDirectory.dir("$it-samples").get().asFile }
+  def expected = layout.buildDirectory.dir("pythonAst-expected").get().asFile
+  def reports = layout.buildDirectory.dir("reports/pythonAst-comparison").get().asFile
+  systemProperty "pythonAst.samples", folders*.absolutePath.join(File.pathSeparator)
+  systemProperty "pythonAst.expected", expected.absolutePath
+  systemProperty "pythonAst.reports", reports.absolutePath
+  systemProperty "pythonCoverage.timeout", 120
+  outputs.upToDateWhen { false } // depends on the installed Python
+  outputs.cacheIf { false }
+  doFirst {
+    deleteDir(expected)
+    def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", expected.absolutePath] +
+        folders*.absolutePath, coverageProjectDir, false)
+    if (r.exit != 0) throw new GradleException("ast_dumps.py failed:\n${r.out}")
+    logger.lifecycle(r.out)
+  }
+  doLast {
+    folders.each { File folder ->
+      def report = new File(reports, "${folder.name}.md")
+      logger.lifecycle(report.readLines("UTF-8").first() + "\n  $report")
+    }
+  }
+}
 
 tasks.register('collectCoverageSamples') {
   description = "Collects the Python coverage samples of this branch and of all other remote branches into build/coverage-samples/."
