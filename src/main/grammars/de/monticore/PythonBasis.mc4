@@ -130,8 +130,8 @@ grammar PythonBasis extends MultilineString,
    * The operators of Python, a higher priority binds tighter:
    * https://docs.python.org/3/reference/expressions.html#operator-precedence
    *
-   *    5  assignments, generator expression, := (below all operators)
-   *   15  *a, **a
+   *    5  assignments, := (below all operators)
+   *   15  *a
    *   20  lambda
    *   30  a if b else c         right associative
    *   40  or
@@ -205,7 +205,9 @@ grammar PythonBasis extends MultilineString,
   scope LambdaExpression implements Expression <20> = "lambda" FunctionParameters ":" Expression;
 
   SpreadListExpression implements Expression <15> = "*" Expression;
-  SpreadMappingExpression implements Expression <15> = "**" Expression;
+
+  // **a in calls and dictionaries
+  SpreadMappingExpression implements Argument <20> = "**" Expression;
   splittoken "**";
 
   // Walrus operator
@@ -232,11 +234,15 @@ grammar PythonBasis extends MultilineString,
   SimpleIndex implements IndexExpressionInner = Expression;
   ProperSlice implements IndexExpressionInner = lower:Expression? ":" upper:Expression? (":" stride:Expression?)?;
 
-  // List/Set/Dict comprehension
-  ListComprehensionExpression implements Expression = "[" Expression "for" ForControl GeneratorFilter* "]";
-  SetComprehensionExpression implements Expression = "{" Expression "for" ForControl GeneratorFilter* "}";
-  DictComprehensionExpression implements Expression = "{" Name ":" Expression "for" ForControl GeneratorFilter* "}";
-  GeneratorExpression implements Expression <5> = Expression "for" ForControl GeneratorFilter* ;
+  // Comprehensions. A generator expression always has parentheses of its own, except as the only argument of a call
+  // (GeneratorArgument). Without them it would be an operator and take the "for" of the surrounding comprehension.
+  ListComprehensionExpression implements Expression = "[" Expression ComprehensionFor+ "]";
+  // before the set, because **a is also two stars
+  DictComprehensionExpression implements Expression = "{" DictEntry ComprehensionFor+ "}";
+  SetComprehensionExpression implements Expression = "{" Expression ComprehensionFor+ "}";
+  GeneratorExpression implements Expression = "(" Expression ComprehensionFor+ ")";
+
+  ComprehensionFor = async:["async"]? "for" ForControl GeneratorFilter*;
 
   ForControl = ForList "in" ForIterable;
 
@@ -299,7 +305,9 @@ grammar PythonBasis extends MultilineString,
     (Argument || ",")*
      ","?
   ")";
+  // a=b is also an AssignmentExpression and **a also two stars, so these have a higher priority than NormalArgument
   interface Argument;
-  NormalArgument implements Argument = Expression;
-  NamedArgument implements Argument = paramName:Name "=" Expression;
+  NormalArgument implements Argument <10> = Expression;
+  NamedArgument implements Argument <20> = paramName:Name "=" Expression;
+  GeneratorArgument implements Argument <10> = Expression ComprehensionFor+;
 }

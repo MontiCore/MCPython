@@ -551,7 +551,19 @@ public class PythonAstDump {
           .getRight()));
       case ASTAwaitExpression e -> node("Await", expression(e.getExpression()));
       case ASTSpreadListExpression e -> node("Starred", expression(e.getExpression()));
-      case ASTGeneratorExpression e -> node("GeneratorExp", comprehension(e));
+      case ASTGeneratorExpression e -> node("GeneratorExp", expression(e.getExpression()),
+          comprehension(e.getComprehensionForList()));
+      case ASTListComprehensionExpression e -> node("ListComp", expression(e.getExpression()),
+          comprehension(e.getComprehensionForList()));
+      case ASTSetComprehensionExpression e -> node("SetComp", expression(e.getExpression()),
+          comprehension(e.getComprehensionForList()));
+      case ASTDictComprehensionExpression e -> {
+        ASTDictEntry entry = e.getDictEntry();
+        String generators = comprehension(e.getComprehensionForList());
+        yield entry.isPresentSpreadMappingExpression() ? node("DictComp", expression(entry
+            .getSpreadMappingExpression().getExpression()), NONE, generators) : node("DictComp",
+                expression(init(entry.getKey())), expression(init(entry.getValue())), generators);
+      }
       default -> unknown(expression);
     };
   }
@@ -642,37 +654,27 @@ public class PythonAstDump {
     List<String> positional = new ArrayList<>();
     List<String> keywords = new ArrayList<>();
     for (ASTArgument argument : ((ASTArguments) arguments).getArgumentList()) {
-      if (argument instanceof ASTNamedArgument named) {
-        keywords.add(keyword(named));
-      }
-      else {
-        ASTExpression value = ((ASTNormalArgument) argument).getExpression();
-        // name=value is read as an assignment
-        if (value instanceof ASTAssignmentExpression keyword && keyword
-            .getLeft() instanceof ASTNameExpression name && keyword.getOperator()
-                == ASTConstantsPythonBasis.EQUALS) {
-          keywords.add(node("keyword", name.getName(), expression(keyword.getRight())));
-        }
-        // "**k" is read as two stars
-        else if (value instanceof ASTSpreadListExpression star && star
-            .getExpression() instanceof ASTSpreadListExpression inner) {
-          keywords.add(node("keyword", NONE, expression(inner.getExpression())));
-        }
-        else {
-          positional.add(expression(value));
-        }
+      switch (argument) {
+        case ASTNamedArgument a -> keywords.add(keyword(a));
+        case ASTSpreadMappingExpression a -> keywords.add(node("keyword", NONE, expression(a
+            .getExpression())));
+        case ASTGeneratorArgument a -> positional.add(node("GeneratorExp", expression(a
+            .getExpression()), comprehension(a.getComprehensionForList())));
+        case ASTNormalArgument a -> positional.add(expression(a.getExpression()));
+        default -> positional.add(unknown(argument));
       }
     }
     return node("Call", function, list(positional), list(keywords));
   }
   
-  /** The element and the "for" part of a comprehension. */
-  protected String comprehension(ASTGeneratorExpression e) {
-    String target = target(e.getForControl().getForList());
-    String iterable = expression(e.getForControl().getForIterable().getExpression());
-    String conditions = list(e.getGeneratorFilterList(), f -> expression(f.getCondition()));
-    String part = node("comprehension", target, iterable, conditions, "0");
-    return expression(e.getExpression()) + ", " + list(List.of(part));
+  /** The "for" parts of a comprehension. */
+  protected String comprehension(List<ASTComprehensionFor> parts) {
+    return list(parts, part -> {
+      String target = target(part.getForControl().getForList());
+      String iterable = expression(part.getForControl().getForIterable().getExpression());
+      String conditions = list(part.getGeneratorFilterList(), f -> expression(f.getCondition()));
+      return node("comprehension", target, iterable, conditions, part.isAsync() ? "1" : "0");
+    });
   }
   
   // ---- literals ----
@@ -695,23 +697,12 @@ public class PythonAstDump {
       case ASTStringsLiteralPython l -> strings(l);
       case ASTTupleLiteral l -> node("Tuple", list(l.getVariableInitList(), i -> expression(init(
           i))));
-      case ASTArrayLiteral l -> {
-        List<ASTExpression> elements = l.getVariableInitList().stream().map(this::init).toList();
-        yield listOrComprehension("List", "ListComp", elements);
-      }
-      case ASTSetLiteral l -> listOrComprehension("Set", "SetComp", l.getExpressionList());
+      case ASTArrayLiteral l -> node("List", list(l.getVariableInitList(), i -> expression(init(
+          i))));
+      case ASTSetLiteral l -> node("Set", list(l.getExpressionList(), this::expression));
       case ASTDictLiteral l -> dictionary(l);
       default -> unknown(literal);
     };
-  }
-  
-  /** A comprehension is read as a list with one generator expression. */
-  protected String listOrComprehension(String kind, String comprehensionKind,
-      List<ASTExpression> elements) {
-    if (elements.size() == 1 && elements.getFirst() instanceof ASTGeneratorExpression e) {
-      return node(comprehensionKind, comprehension(e));
-    }
-    return node(kind, list(elements, this::expression));
   }
   
   protected String dictionary(ASTDictLiteral dictionary) {
@@ -723,12 +714,7 @@ public class PythonAstDump {
         values.add(expression(entry.getSpreadMappingExpression().getExpression()));
       }
       else {
-        String key = expression(init(entry.getKey()));
-        // the "for" of a comprehension is read as a part of the value
-        if (init(entry.getValue()) instanceof ASTGeneratorExpression e) {
-          return node("DictComp", key, comprehension(e));
-        }
-        keys.add(key);
+        keys.add(expression(init(entry.getKey())));
         values.add(expression(init(entry.getValue())));
       }
     }
