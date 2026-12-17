@@ -29,7 +29,24 @@ func1()
 ```
 
 ### Functionality (Cocos)
-To ensure correct functionality, several requirements were implemented in the form of CoCos.
+Several requirements were implemented in the form of CoCos.  
+None of them is run by default (`PythonTool.runDefaultCoCos`): the default CoCos must never reject valid Python, but most of these CoCos do.  
+They have to be added to a `PythonCoCoChecker` explicitly.
+
+| CoCo | Valid Python that it reports |
+|---|---|
+| `NoInvalidExpressionUsedCoCo` | `y = --x`, `y = x++ + z` |
+| `CallExpressionAfterFunctionDeclarationCoco` | `def f(): return g()` before `def g(): ...` |
+| `UseClassAfterClassDeclarationCoco` | `def f(): return A()` before `class A: ...` |
+| `JavaBooleanExpressionCoco` | `y = ~x` |
+| `PythonDuplicateFunctionAndClassCoco` | `@property` with `@x.setter`, a class defined twice |
+| `PythonExpressionCoco` | `await g()`, docstrings (only warnings) |
+| `PythonFunctionArgumentSizeCoco` | `f(1, 2, 3)` for `def f(*args)`, `f(**d)`; throws an exception if the called function is nested in another one |
+| `PythonFunctionOrClassDeclarationInStatementBlockCoco` | `if x:` with a `def` in its block |
+| `PythonVariableOrFunctionOrClassExistsCoco` | `print(1)`, `x = None` |
+| `SelfParameterIsFirstCoCo` | `@staticmethod` with `def m(x, self)` |
+| `PythonFunctionDuplicateParameterNameCoco` | none known |
+| `PythonBasisLambdaDuplicateParameterNameCoco` | none known |
 
 #### 1. CallExpressionAfterFunctionDeclarationCoco
 This Coco checks whether a function is called after being declared. It compares the positions of the call and the declaration.  
