@@ -19,7 +19,8 @@
 //   pythonStdlib            like pythonCoverage, but on the standard library of CPython (cloned at a pinned tag into the
 //                           Gradle user home); report: build/reports/pythonStdlib.md
 //   pythonAst               compares the AST of the coverage and pairwise samples with the syntax tree of CPython and
-//                           reports the differences in build/reports/pythonAst-comparison/, without failing the build
+//                           reports the differences in build/reports/pythonAst-comparison/, without failing the build;
+//                           CPython also compiles the pretty printed samples (printed-*.md there)
 //
 // Options:  -PcoverageBranches=dev,foo   use only these branches instead of all remote branches
 //           -PcoverageParent=foo         the parent branch (default: dev); in CI the environment variable
@@ -458,6 +459,8 @@ tasks.register('pythonAst', Test) {
   List<File> folders = [file(coverageSamplesDir)] + corpora.collect { layout.buildDirectory.dir("$it-samples").get().asFile }
   def expected = layout.buildDirectory.dir("pythonAst-expected").get().asFile
   def reports = layout.buildDirectory.dir("reports/pythonAst-comparison").get().asFile
+  def printed = layout.buildDirectory.dir("pythonAst-printed").get().asFile
+  systemProperty "pythonAst.printed", printed.absolutePath
   systemProperty "pythonAst.samples", folders*.absolutePath.join(File.pathSeparator)
   systemProperty "pythonAst.expected", expected.absolutePath
   systemProperty "pythonAst.reports", reports.absolutePath
@@ -466,6 +469,7 @@ tasks.register('pythonAst', Test) {
   outputs.cacheIf { false }
   doFirst {
     deleteDir(expected)
+    deleteDir(printed)
     def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", expected.absolutePath] +
         folders*.absolutePath, coverageProjectDir, false)
     if (r.exit != 0) throw new GradleException("ast_dumps.py failed:\n${r.out}")
@@ -476,6 +480,11 @@ tasks.register('pythonAst', Test) {
       def report = new File(reports, "${folder.name}.md")
       logger.lifecycle(report.readLines("UTF-8").first() + "\n  $report")
     }
+    // CPython as the oracle of the pretty printer: the printed source compiles to the same tree
+    def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", "printed",
+        expected.absolutePath, printed.absolutePath, reports.absolutePath], coverageProjectDir, false)
+    if (r.exit != 0) throw new GradleException("ast_dumps.py printed failed:\n${r.out}")
+    logger.lifecycle(r.out)
   }
 }
 

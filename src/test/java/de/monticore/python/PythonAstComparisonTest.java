@@ -1,6 +1,8 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python;
 
+import de.monticore.python._prettyprint.PythonLayout;
+
 import de.monticore.python._ast.ASTPythonScript;
 import de.se_rwth.commons.logging.Log;
 import org.junit.jupiter.api.DynamicTest;
@@ -53,12 +55,18 @@ public class PythonAstComparisonTest {
     return Stream.of(folders.split(File.pathSeparator)).map(Path::of).map(samples -> {
       String name = samples.getFileName().toString();
       return DynamicTest.dynamicTest(name, () -> compare(samples, expected.resolve(name), reports
-          .resolve(name)));
+          .resolve(name), printed(name)));
     });
   }
   
-  protected void compare(Path samples, Path expected, Path report) throws IOException,
-      InterruptedException {
+  /** Where the printed source of a corpus goes, for CPython to compare (ast_dumps.py printed). */
+  protected Optional<Path> printed(String corpus) {
+    return Optional.ofNullable(System.getProperty("pythonAst.printed")).map(p -> Path.of(p).resolve(
+        corpus));
+  }
+  
+  protected void compare(Path samples, Path expected, Path report, Optional<Path> printed)
+      throws IOException, InterruptedException {
     List<String> files = PythonCoverageTest.findSampleFiles(samples);
     assertFalse(files.isEmpty(), "No sample files found in " + samples);
     Map<String, Result> results = new TreeMap<>();
@@ -69,7 +77,11 @@ public class PythonAstComparisonTest {
         results.put(file, Result.NOT_RUN);
         continue;
       }
-      Optional<List<String>> actual = dump(samples.resolve(file), file);
+      Optional<ASTPythonScript> ast = parse(samples.resolve(file), file);
+      Optional<List<String>> actual = ast.map(a -> new PythonAstDump().dump(a));
+      if (ast.isPresent() && printed.isPresent()) {
+        print(ast.get(), printed.get().resolve(file));
+      }
       if (actual.isEmpty()) {
         results.put(file, Result.NOT_PARSED);
       }
@@ -91,6 +103,24 @@ public class PythonAstComparisonTest {
   
   /** The dump of the AST, or empty if the file does not parse. */
   protected Optional<List<String>> dump(Path path, String file) throws InterruptedException {
+    return parse(path, file).map(a -> new PythonAstDump().dump(a));
+  }
+  
+  /** Writes the pretty printed source; a failure of the printer is left for CPython to report. */
+  protected void print(ASTPythonScript ast, Path target) throws IOException {
+    String source;
+    try {
+      source = PythonLayout.toSource(PythonMill.prettyPrint(ast, true));
+    }
+    catch (RuntimeException e) {
+      source = "# the pretty printer failed: " + e + "\n(\n";
+    }
+    Files.createDirectories(target.getParent());
+    Files.writeString(target, source);
+  }
+  
+  /** The AST, or empty if the file does not parse. */
+  protected Optional<ASTPythonScript> parse(Path path, String file) throws InterruptedException {
     PythonCoverageTest.initLanguage();
     Optional<ASTPythonScript> ast;
     try {
@@ -100,7 +130,7 @@ public class PythonAstComparisonTest {
     catch (AssertionError e) { // a timeout or an exception of the parser
       return Optional.empty();
     }
-    return Log.getErrorCount() > 0 ? Optional.empty() : ast.map(a -> new PythonAstDump().dump(a));
+    return Log.getErrorCount() > 0 ? Optional.empty() : ast;
   }
   
   /**

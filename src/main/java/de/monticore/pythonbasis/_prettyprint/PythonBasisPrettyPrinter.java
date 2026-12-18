@@ -13,7 +13,7 @@ import de.monticore.pythonbasis._ast.ASTVariableInit;
 import java.util.Iterator;
 import java.util.List;
 
-// Generated code that was fixed manually, reoved generated comments.
+// Generated code that was fixed manually, removed generated comments.
 public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   
   public PythonBasisPrettyPrinter(de.monticore.prettyprint.IndentPrinter printer,
@@ -113,11 +113,6 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
   }
   
-  @Override
-  public void handle(de.monticore.pythonbasis._ast.ASTFStringText node) {
-    getPrinter().print(node.getText());
-  }
-  
   /**
    * Prints a replacement field. A space follows the "{", as "{{" would be a brace in the text if
    * the field starts with a set or dict.
@@ -146,6 +141,48 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     }
     getPrinter().stripTrailing();
     getPrinter().print("}");
+  }
+  
+  /**
+   * Prints x.y without spaces, but keeps the space in 1 .real: 1.real would be the float 1. and a
+   * name.
+   */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTFieldAccessExpression node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    node.getExpression().accept(getTraverser());
+    if (!(node
+        .getExpression() instanceof de.monticore.expressions.expressionsbasis._ast.ASTLiteralExpression l
+        && l.getLiteral() instanceof de.monticore.pythonbasis._ast.ASTIntegerLiteral)) {
+      getPrinter().stripTrailing();
+    }
+    getPrinter().print("." + node.getName() + " ");
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+  
+  /** Prints the prefix of a triple quoted string without a space (b"""x""", see above). */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTMultiLineStringLiteral node) {
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    if (node.isPresentStringModifier()) {
+      getPrinter().print(node.getStringModifier().getType());
+    }
+    getPrinter().print(node.getMultiLineStringToken() + " ");
+    if (this.isPrintComments()) {
+      de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
+  }
+  
+  /** Prints the text of an f-string as it is. */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTFStringText node) {
+    getPrinter().print(node.getText());
   }
   
   protected boolean startsWithBrace(
@@ -186,7 +223,8 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     if (hasSource) {
       
       if (node.isPresentStringModifier()) {
-        node.getStringModifier().accept(getTraverser());
+        // b'x', not b 'x', which is a name and a string in Python
+        getPrinter().print(node.getStringModifier().getType());
       }
       if (node.isPresentSourceStrPy()) {
         getPrinter().print("\'" + node.getSourceStrPy() + "\'" + " ");

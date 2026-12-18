@@ -77,8 +77,41 @@ def write_trees(samples, target):
     print(f"{samples.name}: {count} syntax trees of Python {sys.version.split()[0]}")
 
 
+def compare_printed(expected, printed, report):
+    """CPython as an oracle for the pretty printer of MCPython: the printed source must compile and
+    have the syntax tree of the original sample."""
+    results = {"same": [], "different": [], "not compiled": []}
+    for source in sorted(printed.rglob("*.py")):
+        name = source.relative_to(printed).as_posix()
+        tree_file = expected / (name + ".ast")
+        if not tree_file.exists():  # rejected by CPython
+            continue
+        try:
+            tree = ast.parse(source.read_bytes())
+        except (SyntaxError, ValueError) as error:
+            results["not compiled"].append(f"- `{name}`: {error}")
+            continue
+        text = "".join(dump(statement) + "\n" for statement in tree.body)
+        same = text == tree_file.read_text(encoding="utf-8")
+        results["same" if same else "different"].append(f"- `{name}`")
+    total = sum(len(files) for files in results.values())
+    lines = [f"## {printed.name}: {len(results['same'])} of {total} printed sources have the syntax"
+             f" tree of the sample in CPython", ""]
+    for kind in ("not compiled", "different"):
+        if results[kind]:
+            lines += [f"### {kind} ({len(results[kind])})", ""] + results[kind] + [""]
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    print(lines[0])
+
+
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
     sys.setrecursionlimit(10000)
-    for folder in sys.argv[2:]:
-        write_trees(Path(folder), Path(sys.argv[1]) / Path(folder).name)
+    if sys.argv[1] == "printed":  # printed <expected> <printed> <reports>
+        for corpus in sorted(Path(sys.argv[3]).iterdir()):
+            compare_printed(Path(sys.argv[2]) / corpus.name, corpus,
+                            Path(sys.argv[4]) / f"printed-{corpus.name}.md")
+    else:
+        for folder in sys.argv[2:]:
+            write_trees(Path(folder), Path(sys.argv[1]) / Path(folder).name)
