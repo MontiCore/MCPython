@@ -110,6 +110,23 @@ public class PythonCoCoCheckerTest {
     assertEquals(1, Log.getErrorCount());
   }
   
+  // the target i of the comprehension is a symbol of the function scope without a node
+  @Test
+  public void argumentSizeWithComprehensionInDefault() throws IOException {
+    LogStub.init();
+    Log.enableFailQuick(false);
+    PythonMill.reset();
+    PythonMill.init();
+    ASTPythonScript ast = PythonMill.parser().parse_String(
+        "def f(a=[i for i in range(3)]): pass\nf()\n").get();
+    PythonMill.scopesGenitorDelegator().createFromAST(ast);
+    Log.clearFindings();
+    PythonCoCoChecker checker = new PythonCoCoChecker();
+    checker.addCoCo(new PythonFunctionArgumentSizeCoco());
+    checker.checkAll(ast);
+    assertEquals(0, Log.getErrorCount());
+  }
+  
   private List<Finding> runNameExistsCocoOnString(String model) throws IOException {
     PythonMill.reset();
     PythonMill.init();

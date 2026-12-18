@@ -77,23 +77,28 @@ def write_trees(samples, target):
     print(f"{samples.name}: {count} syntax trees of Python {sys.version.split()[0]}")
 
 
-def compare_printed(expected, printed, report):
+def compare_printed(samples, printed, report):
     """CPython as an oracle for the pretty printer of MCPython: the printed source must compile and
-    have the syntax tree of the original sample."""
+    have the full syntax tree of the sample, with the content of all strings."""
     results = {"same": [], "different": [], "not compiled": []}
     for source in sorted(printed.rglob("*.py")):
         name = source.relative_to(printed).as_posix()
-        tree_file = expected / (name + ".ast")
-        if not tree_file.exists():  # rejected by CPython
+        try:
+            expected = ast.dump(ast.parse((samples / name).read_bytes()))
+        except (SyntaxError, ValueError, OSError):  # rejected by CPython
             continue
         try:
-            tree = ast.parse(source.read_bytes())
+            actual = ast.dump(ast.parse(source.read_bytes()))
         except (SyntaxError, ValueError) as error:
             results["not compiled"].append(f"- `{name}`: {error}")
             continue
-        text = "".join(dump(statement) + "\n" for statement in tree.body)
-        same = text == tree_file.read_text(encoding="utf-8")
-        results["same" if same else "different"].append(f"- `{name}`")
+        if expected == actual:
+            results["same"].append(f"- `{name}`")
+        else:
+            i = next(i for i, (a, b) in enumerate(zip(expected, actual)) if a != b) \
+                if any(a != b for a, b in zip(expected, actual)) else min(len(expected), len(actual))
+            results["different"].append(f"- `{name}`\n  - CPython: `{expected[max(0, i - 60):i + 60]}`"
+                                        f"\n  - printed: `{actual[max(0, i - 60):i + 60]}`")
     total = sum(len(files) for files in results.values())
     lines = [f"## {printed.name}: {len(results['same'])} of {total} printed sources have the syntax"
              f" tree of the sample in CPython", ""]
@@ -126,10 +131,10 @@ if __name__ == "__main__":
     sys.setrecursionlimit(10000)
     if sys.argv[1] == "rejected":  # rejected <negative samples>
         sys.exit(0 if check_rejected(Path(sys.argv[2])) else 1)
-    if sys.argv[1] == "printed":  # printed <expected> <printed> <reports>
-        for corpus in sorted(Path(sys.argv[3]).iterdir()):
-            compare_printed(Path(sys.argv[2]) / corpus.name, corpus,
-                            Path(sys.argv[4]) / f"printed-{corpus.name}.md")
+    if sys.argv[1] == "printed":  # printed <printed> <reports> <samples>...
+        for folder in map(Path, sys.argv[4:]):
+            compare_printed(folder, Path(sys.argv[2]) / folder.name,
+                            Path(sys.argv[3]) / f"printed-{folder.name}.md")
     else:
         for folder in sys.argv[2:]:
             write_trees(Path(folder), Path(sys.argv[1]) / Path(folder).name)

@@ -744,13 +744,16 @@ public class PythonAstDump {
    */
   protected String strings(ASTStringsLiteralPython strings) {
     List<String> kinds = new ArrayList<>();
-    strings.getStringLiteralPythonList().forEach(s -> kinds.add(literal(s)));
-    strings.getMultiLineStringLiteralList().forEach(s -> kinds.add(literal(s)));
     List<String> fields = new ArrayList<>();
-    for (ASTFStringLiteral f : strings.getFStringLiteralList()) {
-      boolean template = f.getStart().toLowerCase().replace("r", "").startsWith("t");
-      kinds.add(template ? "TStr" : "FStr");
-      fields.addAll(fields(f.getFStringPartList(), template));
+    for (ASTStringPart part : strings.getStringPartList()) {
+      if (part instanceof ASTFStringLiteral f) {
+        boolean template = f.getStart().toLowerCase().replace("r", "").startsWith("t");
+        kinds.add(template ? "TStr" : "FStr");
+        fields.addAll(fields(f.getFStringPartList(), template));
+      }
+      else {
+        kinds.add(literal((ASTLiteral) part));
+      }
     }
     if (kinds.contains("TStr")) {
       return node("TStr", list(fields));

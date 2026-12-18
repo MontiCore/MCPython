@@ -16,7 +16,7 @@ What remains is listed here.
 - Names are not normalized with NFKC:
   for the symbol table `ﬁ` and `fi` are two names,
   for CPython they are one.
-- In a raw f-string `rf"\N{x}"` the field `{x}` is read as text.
+- In a raw f-string `rf"\N{{x}}"` the doubled braces after `\N` are not text.
 
 ## Checks
 
@@ -42,6 +42,9 @@ These compile errors of CPython are not reported yet:
   blank lines, the spaces in `{x = }` of an f-string,
   and line breaks inside brackets are lost.
 - Type comments (`# type: int`) are comments only.
+- The source of the expression of an f-string field is printed as it was parsed,
+  as it is part of the value in `{x = }` and in a t-string.
+  A transformation that changes such an expression must reset the `{` token of the field.
 
 ## Python 2
 

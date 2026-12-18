@@ -70,7 +70,7 @@ public class PrettyPrinterTest {
         """, printed -> {
       assertTrue(printed.contains("f'ab' in y"), printed);
       // the text stays as it is; a field starts with a space, as "{{" would be a brace in the text
-      assertTrue(printed.contains("f'''a { b}\nc'''"), printed);
+      assertTrue(printed.contains("f'''a {b}\nc'''"), printed);
       return true;
     });
   }

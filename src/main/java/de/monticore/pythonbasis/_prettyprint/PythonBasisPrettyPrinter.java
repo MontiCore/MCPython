@@ -115,10 +115,19 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   
   /**
    * Prints a replacement field. A space follows the "{", as "{{" would be a brace in the text if
-   * the field starts with a set or dict.
+   * the field starts with a set or dict. The text of the expression is part of the value in {x = }
+   * and in a t-string, so the source of the expression is printed as it was, if the parser kept it
+   * (ASTFStringField.expressionSource). A transformation that changes the expression of a parsed
+   * field must therefore set its "{" token to "{" again, or the old source is printed.
    */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringField node) {
+    java.util.Optional<String> source = node.expressionSource();
+    if (source.isPresent()) {
+      getPrinter().print("{" + source.get());
+      printConversionAndSpec(node);
+      return;
+    }
     getPrinter().print("{");
     // the text of {x=} is part of the value, so only there the space is left out where possible
     if (!node.isSelfDocumenting() || node
@@ -132,6 +141,11 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
     if (node.isSelfDocumenting()) {
       getPrinter().print("=");
     }
+    printConversionAndSpec(node);
+  }
+  
+  /** Prints the rest of a field. A space at the end of the spec is part of the spec. */
+  protected void printConversionAndSpec(de.monticore.pythonbasis._ast.ASTFStringField node) {
     if (node.isPresentConversion()) {
       getPrinter().print("!" + node.getConversion());
     }
@@ -139,7 +153,6 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
       getPrinter().print(":");
       node.getFStringPartList().forEach(p -> p.accept(getTraverser()));
     }
-    getPrinter().stripTrailing();
     getPrinter().print("}");
   }
   

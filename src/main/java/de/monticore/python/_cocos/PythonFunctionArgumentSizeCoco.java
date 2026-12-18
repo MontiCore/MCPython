@@ -35,6 +35,10 @@ public class PythonFunctionArgumentSizeCoco implements PythonBasisASTCallExpress
       
       int required = 0;
       for (VariableSymbol parameter : symbol.getParameterList()) {
+        // the targets of a comprehension in a default value are in this scope too, without a node
+        if (!parameter.isPresentAstNode()) {
+          continue;
+        }
         if (!(parameter.getAstNode() instanceof ASTOptionalFunctionParameter)) {
           required++;
         }

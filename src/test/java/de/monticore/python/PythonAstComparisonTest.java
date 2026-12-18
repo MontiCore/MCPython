@@ -139,7 +139,10 @@ public class PythonAstComparisonTest {
     return parse(path, file).map(a -> new PythonAstDump().dump(a));
   }
   
-  /** Writes the pretty printed source; a failure of the printer is left for CPython to report. */
+  /**
+   * Writes the pretty printed source in UTF-8, the printer keeps no coding declaration; a failure
+   * of the printer is left for CPython to report.
+   */
   protected void print(ASTPythonScript ast, Path target) throws IOException {
     String source;
     try {

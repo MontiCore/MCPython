@@ -489,7 +489,7 @@ tasks.register('pythonAst', Test) {
     logger.lifecycle(negative.out)
     // CPython as the oracle of the pretty printer: the printed source compiles to the same tree
     def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", "printed",
-        expected.absolutePath, printed.absolutePath, reports.absolutePath], coverageProjectDir, false)
+        printed.absolutePath, reports.absolutePath] + folders*.absolutePath, coverageProjectDir, false)
     if (r.exit != 0) throw new GradleException("ast_dumps.py printed failed:\n${r.out}")
     logger.lifecycle(r.out)
   }

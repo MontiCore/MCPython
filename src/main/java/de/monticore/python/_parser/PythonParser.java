@@ -8,7 +8,13 @@ import org.antlr.v4.runtime.atn.PredictionMode;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class PythonParser extends PythonParserTOP {
   
@@ -41,11 +47,60 @@ public class PythonParser extends PythonParserTOP {
       throws IOException {
     StringBuilder text = new StringBuilder();
     char[] buffer = new char[8192];
-    for (int read = reader.read(buffer); read != -1; read = reader.read(buffer)) {
-      text.append(buffer, 0, read);
+    try (
+        reader
+    ) { // closes the file, as CharStreams.fromReader did
+      for (int read = reader.read(buffer); read != -1; read = reader.read(buffer)) {
+        text.append(buffer, 0, read);
+      }
     }
     String normalized = text.toString().replaceAll("\\r(?!\\n)", "\n");
     return org.antlr.v4.runtime.CharStreams.fromString(normalized, sourceName);
+  }
+  
+  /** A coding declaration in one of the first two lines (PEP 263). */
+  protected static final Pattern CODING = Pattern.compile(
+      "^[ \\t\\f]*#.*?coding[:=][ \\t]*([-\\w.]+)");
+  
+  /**
+   * The encoding of a source file: UTF-8, unless a comment in the first or second line declares
+   * another one, as in CPython. In the second line only if the first is a comment or blank.
+   */
+  protected static Charset encoding(Path file) throws IOException {
+    byte[] start;
+    try (
+        InputStream in = Files.newInputStream(file)
+    ) {
+      start = in.readNBytes(1024);
+    }
+    String[] lines = new String(start, StandardCharsets.ISO_8859_1).split("\\r\\n|\\r|\\n", 3);
+    for (int i = 0; i < Math.min(2, lines.length); i++) {
+      Matcher matcher = CODING.matcher(lines[i]);
+      if (matcher.find()) {
+        return charset(matcher.group(1));
+      }
+      if (!lines[i].isBlank() && !lines[i].stripLeading().startsWith("#")) {
+        break;
+      }
+    }
+    return StandardCharsets.UTF_8;
+  }
+  
+  /** The charset of a Python encoding name, UTF-8 if Java does not know it. */
+  protected static Charset charset(String name) {
+    String normalized = name.toLowerCase().replace('_', '-');
+    if (normalized.startsWith("utf-8")) {
+      return StandardCharsets.UTF_8;
+    }
+    if (normalized.matches("(latin-1|iso-8859-1|iso-latin-1)(-.*)?")) {
+      return StandardCharsets.ISO_8859_1;
+    }
+    try {
+      return Charset.forName(normalized);
+    }
+    catch (IllegalArgumentException e) {
+      return StandardCharsets.UTF_8;
+    }
   }
   
   public static CommonTokenStream getPreprocessedTokenStream(PythonAntlrLexer lexer) {
@@ -60,8 +115,8 @@ public class PythonParser extends PythonParserTOP {
   
   @Override
   protected PythonAntlrParser create(String fileName) throws IOException {
-    PythonAntlrLexer lexer = new PythonAntlrLexer(charStream(new FileReader(fileName,
-        StandardCharsets.UTF_8), fileName));
+    PythonAntlrLexer lexer = new PythonAntlrLexer(charStream(new FileReader(fileName, encoding(Path
+        .of(fileName))), fileName));
     
     CommonTokenStream stream = getPreprocessedTokenStream(lexer);
     currentTokenStream = stream;
