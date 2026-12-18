@@ -16,7 +16,14 @@ grammar PythonBasis extends MultilineString,
 
   /*====================================== Tokens ======================================*/
   @Override
-  token WS = (' ' | '\t' | '\r' | '\n' ) : -> channel(HIDDEN);
+  token WS = (' ' | '\t' | '\f' | '\r' | '\n' ) : -> channel(HIDDEN);
+
+  // Names with letters beyond ASCII (PEP 3131), over-approximated: every character of the BMP from U+00AA except
+  // the markers of the preprocessor (U+204F, U+2983, U+2984) and the byte order mark. CPython allows XID_Start and
+  // XID_Continue only and normalizes names with NFKC.
+  fragment token NameStart = 'a'..'z' | 'A'..'Z' | '_' | '$' | '\u00AA'..'\u204E' | '\u2050'..'\u2982'
+                           | '\u2985'..'\uFEFE' | '\uFF00'..'\uFFFF';
+  token Name = NameStart (NameStart | '0'..'9')*;
   @Override
   token SL_COMMENT = "#" (~('\n' | '\r' ))* : -> channel(HIDDEN);
   token ByteOrderMark = '\uFEFF' : -> skip;

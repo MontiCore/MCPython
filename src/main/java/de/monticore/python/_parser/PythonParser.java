@@ -19,8 +19,7 @@ public class PythonParser extends PythonParserTOP {
   
   @Override
   protected PythonAntlrParser create(Reader reader) throws IOException {
-    PythonAntlrLexer lexer = new PythonAntlrLexer(org.antlr.v4.runtime.CharStreams.fromReader(
-        reader));
+    PythonAntlrLexer lexer = new PythonAntlrLexer(charStream(reader, "StringReader"));
     CommonTokenStream stream = getPreprocessedTokenStream(lexer);
     PythonAntlrParser parser = new PythonAntlrParser(stream);
     lexer.setMCParser(parser);
@@ -32,6 +31,21 @@ public class PythonParser extends PythonParserTOP {
     parser.setFilename("StringReader");
     setError(false);
     return parser;
+  }
+  
+  /**
+   * Reads the model. A carriage return without a line feed (old Mac line ends) is a line end in
+   * Python, ANTLR counts lines by line feeds only. It becomes a line feed, which keeps all offsets.
+   */
+  protected static org.antlr.v4.runtime.CharStream charStream(Reader reader, String sourceName)
+      throws IOException {
+    StringBuilder text = new StringBuilder();
+    char[] buffer = new char[8192];
+    for (int read = reader.read(buffer); read != -1; read = reader.read(buffer)) {
+      text.append(buffer, 0, read);
+    }
+    String normalized = text.toString().replaceAll("\\r(?!\\n)", "\n");
+    return org.antlr.v4.runtime.CharStreams.fromString(normalized, sourceName);
   }
   
   public static CommonTokenStream getPreprocessedTokenStream(PythonAntlrLexer lexer) {
@@ -46,8 +60,8 @@ public class PythonParser extends PythonParserTOP {
   
   @Override
   protected PythonAntlrParser create(String fileName) throws IOException {
-    PythonAntlrLexer lexer = new PythonAntlrLexer(org.antlr.v4.runtime.CharStreams.fromReader(
-        new FileReader(fileName, StandardCharsets.UTF_8)));
+    PythonAntlrLexer lexer = new PythonAntlrLexer(charStream(new FileReader(fileName,
+        StandardCharsets.UTF_8), fileName));
     
     CommonTokenStream stream = getPreprocessedTokenStream(lexer);
     currentTokenStream = stream;

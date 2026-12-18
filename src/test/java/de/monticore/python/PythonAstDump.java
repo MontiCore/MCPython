@@ -50,8 +50,9 @@ public class PythonAstDump {
     return "?" + node.getClass().getSimpleName().substring("AST".length());
   }
   
+  /** CPython normalizes names with NFKC (ﬁ is fi). */
   protected String name(String name) {
-    return node("Name", name);
+    return node("Name", java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC));
   }
   
   protected String qualifiedName(ASTPyQualifiedName qualified) {

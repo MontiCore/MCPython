@@ -42,14 +42,12 @@ public class PreprocessingTokenSource implements TokenSource {
   protected List<Integer> calculateIndents(String[] lines) {
     List<Integer> indents = new ArrayList<>();
     for (String line : lines) {
-      int i;
-      for (i = 0; i < line.length(); i++) {
-        if (!Character.isWhitespace(line.charAt(i))) {
-          break;
-        }
+      int indent = 0;
+      for (int i = 0; i < line.length() && Character.isWhitespace(line.charAt(i)); i++) {
+        // a form feed resets the indentation, as in CPython's tokenizer
+        indent = line.charAt(i) == '\f' ? 0 : indent + 1;
       }
-      
-      indents.add(i);
+      indents.add(indent);
     }
     return indents;
   }
