@@ -492,8 +492,12 @@ public class PythonAstDump {
       case ASTCallExpression e -> call(expression(e.getExpression()), e.getArguments());
       case ASTIndexExpression e -> {
         List<String> indices = e.getIndexExpressionInnerList().stream().map(this::index).toList();
+        // a[*b] is a[(*b,)] in CPython: a starred index is always a tuple
+        boolean starred = e.getIndexExpressionInnerList().stream().anyMatch(
+            i -> i instanceof ASTSimpleIndex s && s
+                .getExpression() instanceof ASTSpreadListExpression);
         yield node("Subscript", expression(e.getExpression()), tupleOrSingle(indices, e
-            .isPresentTuple()));
+            .isPresentTuple() || starred));
       }
       case ASTUnaryExpression e -> {
         String operator = switch (e.getOperator()) {
