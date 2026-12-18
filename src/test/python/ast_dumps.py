@@ -105,9 +105,27 @@ def compare_printed(expected, printed, report):
     print(lines[0])
 
 
+def check_rejected(samples):
+    """The negative samples must be compile errors of CPython, not only of MCPython."""
+    accepted = []
+    files = sorted(samples.rglob("*.py"))
+    for source in files:
+        try:
+            compile(source.read_bytes(), str(source), "exec")
+            accepted.append(source.relative_to(samples).as_posix())
+        except SyntaxError:
+            pass
+    for name in accepted:
+        print(f"CPython compiles the negative sample {name}")
+    print(f"{samples.name}: CPython rejects {len(files) - len(accepted)} of {len(files)} samples")
+    return not accepted
+
+
 if __name__ == "__main__":
     warnings.simplefilter("ignore")
     sys.setrecursionlimit(10000)
+    if sys.argv[1] == "rejected":  # rejected <negative samples>
+        sys.exit(0 if check_rejected(Path(sys.argv[2])) else 1)
     if sys.argv[1] == "printed":  # printed <expected> <printed> <reports>
         for corpus in sorted(Path(sys.argv[3]).iterdir()):
             compare_printed(Path(sys.argv[2]) / corpus.name, corpus,

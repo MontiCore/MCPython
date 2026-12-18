@@ -479,7 +479,14 @@ tasks.register('pythonAst', Test) {
     folders.each { File folder ->
       def report = new File(reports, "${folder.name}.md")
       logger.lifecycle(report.readLines("UTF-8").first() + "\n  $report")
+      def cocos = new File(reports, "cocos-${folder.name}.md")
+      logger.lifecycle(cocos.readLines("UTF-8").first() + "\n  $cocos")
     }
+    // the negative samples are no Python for CPython either
+    def negative = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", "rejected",
+        "$coverageProjectDir/src/test/resources/python-negative"], coverageProjectDir, false)
+    if (negative.exit != 0) throw new GradleException("CPython accepts negative samples:\n${negative.out}")
+    logger.lifecycle(negative.out)
     // CPython as the oracle of the pretty printer: the printed source compiles to the same tree
     def r = coverageRun([pythonExecutable, "$coverageProjectDir/src/test/python/ast_dumps.py", "printed",
         expected.absolutePath, printed.absolutePath, reports.absolutePath], coverageProjectDir, false)

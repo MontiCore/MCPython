@@ -2,17 +2,16 @@
 package de.monticore.python;
 
 import de.monticore.python._ast.ASTPythonScript;
-import de.monticore.python._cocos.PythonCoCoChecker;
+import de.monticore.python._cocos.PythonCoCos;
 
 public class PythonTool extends PythonToolTOP {
   
   /**
-   * Runs the CoCos that never reject valid Python. There are none yet: most CoCos
-   * of this language also reject valid Python, see Python.md.
+   * Runs the CoCos that never reject valid Python: they report compile errors of CPython that the
+   * grammar accepts (PythonCoCos). The other CoCos also reject valid Python, see Python.md.
    */
   public void runDefaultCoCos(ASTPythonScript ast) {
-    PythonCoCoChecker checker = new PythonCoCoChecker();
-    checker.checkAll(ast);
+    PythonCoCos.createDefaultChecker().checkAll(ast);
   }
   
 }

@@ -1,9 +1,11 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python;
 
+import de.monticore.python._cocos.PythonCoCos;
 import de.monticore.python._prettyprint.PythonLayout;
 
 import de.monticore.python._ast.ASTPythonScript;
+import de.se_rwth.commons.logging.Finding;
 import de.se_rwth.commons.logging.Log;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
@@ -71,6 +73,7 @@ public class PythonAstComparisonTest {
     assertFalse(files.isEmpty(), "No sample files found in " + samples);
     Map<String, Result> results = new TreeMap<>();
     Map<String, List<String>> differences = new TreeMap<>();
+    Map<String, List<String>> cocoErrors = new TreeMap<>();
     for (String file : files) {
       Path tree = expected.resolve(file + ".ast");
       if (PythonCoverageTest.leakedParser != null) {
@@ -81,6 +84,12 @@ public class PythonAstComparisonTest {
       Optional<List<String>> actual = ast.map(a -> new PythonAstDump().dump(a));
       if (ast.isPresent() && printed.isPresent()) {
         print(ast.get(), printed.get().resolve(file));
+      }
+      if (ast.isPresent() && Files.exists(tree)) {
+        List<String> errors = cocoErrors(ast.get());
+        if (!errors.isEmpty()) {
+          cocoErrors.put(file, errors);
+        }
       }
       if (actual.isEmpty()) {
         results.put(file, Result.NOT_PARSED);
@@ -99,6 +108,30 @@ public class PythonAstComparisonTest {
       }
     }
     write(report, results, differences);
+    writeCoCos(report.resolveSibling("cocos-" + report.getFileName() + ".md"), cocoErrors, count(
+        results, Result.SAME) + count(results, Result.DIFFERENT));
+  }
+  
+  /** The errors of the default CoCos: none for a sample that CPython compiles. */
+  protected List<String> cocoErrors(ASTPythonScript ast) {
+    int before = Log.getFindings().size();
+    PythonCoCos.createDefaultChecker().checkAll(ast);
+    List<String> errors = Log.getFindings().subList(before, Log.getFindings().size()).stream()
+        .filter(Finding::isError).map(Finding::toString).toList();
+    return errors;
+  }
+  
+  protected void writeCoCos(Path report, Map<String, List<String>> errors, long checked)
+      throws IOException {
+    List<String> lines = new ArrayList<>();
+    lines.add("## " + report.getFileName() + ": the default CoCos report " + errors.size() + " of "
+        + checked + " valid samples");
+    lines.add("");
+    errors.forEach((file, messages) -> {
+      lines.add("- `" + file + "`");
+      messages.forEach(m -> lines.add("  - " + m));
+    });
+    Files.write(report, lines);
   }
   
   /** The dump of the AST, or empty if the file does not parse. */
