@@ -79,6 +79,37 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
             .addTargetSymbols(item.getTarget(), scope)));
   }
   
+  // the names a pattern binds belong to the scope of its case; _ binds nothing
+  @Override
+  public void visit(ASTCapturePattern node) {
+    super.visit(node);
+    bindPatternName(node.getName());
+  }
+  
+  @Override
+  public void visit(ASTAsPattern node) {
+    super.visit(node);
+    bindPatternName(node.getTarget());
+  }
+  
+  @Override
+  public void visit(ASTStarPattern node) {
+    super.visit(node);
+    bindPatternName(node.getName());
+  }
+  
+  @Override
+  public void visit(ASTDoubleStarPatternEntry node) {
+    super.visit(node);
+    bindPatternName(node.getName());
+  }
+  
+  protected void bindPatternName(String name) {
+    if (!name.equals("_")) {
+      getCurrentScope().ifPresent(scope -> PythonBasisScopesGenitor.addVariable(name, scope));
+    }
+  }
+  
   @Override
   public void endVisit(ASTSimpleFunctionDeclaration node) {
     super.endVisit(node);

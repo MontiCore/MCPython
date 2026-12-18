@@ -156,6 +156,8 @@ public class PythonAstDump {
             typeParameters);
       }
       case ASTClassDeclaration s -> classDeclaration(s);
+      case ASTMatchStatement s -> node("Match", expressionList(s.getSubject()), list(s
+          .getMatchBlock().getCaseStatementList(), this::matchCase));
       default -> unknown(statement);
     };
   }
@@ -285,6 +287,113 @@ public class PythonAstDump {
         ? s.getTypeParameters() : null);
     return node("ClassDef", s.getName(), list(bases), list(keywords), list(statements(body)),
         decorators(s.getPyDecoratorList()), typeParameters);
+  }
+  
+  // ---- patterns ----
+  
+  protected String matchCase(ASTCaseStatement c) {
+    List<String> patterns = c.getPatternList().stream().map(this::pattern).toList();
+    boolean single = patterns.size() == 1 && !c.isPresentTrailingComma();
+    String pattern = single ? patterns.getFirst() : node("MatchSequence", list(patterns));
+    String guard = c.isPresentCondition() ? expression(c.getCondition()) : NONE;
+    return node("match_case", pattern, guard, block(c.getStatementBlock()));
+  }
+  
+  protected String pattern(ASTPattern pattern) {
+    return switch (pattern) {
+      case ASTAsPattern p -> node("MatchAs", pattern(p.getPattern()), p.getTarget());
+      case ASTOrPattern p -> node("MatchOr", list(alternatives(p)));
+      case ASTSignedNumberPattern p -> node("MatchValue", signedNumber(p));
+      case ASTStringPattern p -> node("MatchValue", literal(p.getStringsLiteralPython()));
+      case ASTSingletonPattern p -> node("MatchSingleton", p.isPresentNoneLiteral() ? "None"
+          : literal(p.getBooleanLiteral()));
+      case ASTCapturePattern p -> node("MatchAs", NONE, p.getName().equals("_") ? NONE : p
+          .getName());
+      case ASTValuePattern p -> node("MatchValue", attributes(p.getNameList()));
+      case ASTClassPattern p -> classPattern(p);
+      case ASTStarPattern p -> node("MatchStar", p.getName().equals("_") ? NONE : p.getName());
+      case ASTGroupPattern p -> pattern(p.getPattern());
+      case ASTSequencePattern p -> node("MatchSequence", list(p.getPatternList(), this::pattern));
+      case ASTMappingPattern p -> mappingPattern(p);
+      default -> unknown(pattern);
+    };
+  }
+  
+  /** a | b | c is OrPattern(OrPattern(a, b), c), CPython has one MatchOr with three patterns. */
+  protected List<String> alternatives(ASTPattern pattern) {
+    if (pattern instanceof ASTOrPattern or) {
+      List<String> result = new ArrayList<>(alternatives(or.getLeft()));
+      result.addAll(alternatives(or.getRight()));
+      return result;
+    }
+    return List.of(pattern(pattern));
+  }
+  
+  protected String attributes(List<String> names) {
+    String result = name(names.getFirst());
+    for (String name : names.subList(1, names.size())) {
+      result = node("Attribute", result, name);
+    }
+    return result;
+  }
+  
+  protected String signedNumber(ASTSignedNumberPattern p) {
+    String number = literal(p.getNumericLiteral());
+    if (p.isNegative()) {
+      number = node("UnaryOp", "USub", number);
+    }
+    if (!p.isPresentOperator()) {
+      return number;
+    }
+    String operator = p.getOperator() == ASTAdditiveOperator.PLUS ? "Add" : "Sub";
+    return node("BinOp", number, operator, literal(p.getImaginary()));
+  }
+  
+  protected String classPattern(ASTClassPattern p) {
+    List<String> positional = new ArrayList<>();
+    List<String> keywordNames = new ArrayList<>();
+    List<String> keywordPatterns = new ArrayList<>();
+    for (ASTClassPatternArgument argument : p.getClassPatternArgumentList()) {
+      switch (argument) {
+        case ASTKeywordPatternArgument a -> {
+          keywordNames.add(a.getName());
+          keywordPatterns.add(pattern(a.getPattern()));
+        }
+        case ASTPositionalPatternArgument a -> positional.add(pattern(a.getPattern()));
+        default -> positional.add(unknown(argument));
+      }
+    }
+    return node("MatchClass", qualifiedName(p.getCls()), list(positional), list(keywordNames), list(
+        keywordPatterns));
+  }
+  
+  /** The keys are values in CPython: a literal or a dotted name. */
+  protected String mappingPattern(ASTMappingPattern p) {
+    List<String> keys = new ArrayList<>();
+    List<String> values = new ArrayList<>();
+    String rest = NONE;
+    for (ASTMappingPatternEntry entry : p.getMappingPatternEntryList()) {
+      switch (entry) {
+        case ASTKeyPatternEntry e -> {
+          keys.add(patternValue(e.getKey()));
+          values.add(pattern(e.getValue()));
+        }
+        case ASTDoubleStarPatternEntry e -> rest = e.getName();
+        default -> keys.add(unknown(entry));
+      }
+    }
+    return node("MatchMapping", list(keys), list(values), rest);
+  }
+  
+  protected String patternValue(ASTPattern key) {
+    return switch (key) {
+      case ASTSignedNumberPattern p -> signedNumber(p);
+      case ASTStringPattern p -> literal(p.getStringsLiteralPython());
+      case ASTSingletonPattern p -> p.isPresentNoneLiteral() ? "None" : literal(p
+          .getBooleanLiteral());
+      case ASTValuePattern p -> attributes(p.getNameList());
+      default -> unknown(key);
+    };
   }
   
   // ---- parameters, targets, annotations ----

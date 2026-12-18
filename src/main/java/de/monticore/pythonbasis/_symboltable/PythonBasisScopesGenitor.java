@@ -29,16 +29,7 @@ public class PythonBasisScopesGenitor extends PythonBasisScopesGenitorTOP {
   
   public static void addTargetSymbols(ASTExpression target, IPythonBasisScope scope) {
     switch (target) {
-      case ASTNameExpression name -> {
-        // the name may be bound already, e.g. the same loop variable in two comprehensions
-        List<VariableSymbol> bound = scope.resolveVariableMany(name.getName());
-        if (bound.isEmpty()) {
-          VariableSymbol symbol = PythonBasisMill.variableSymbolBuilder().setName(name.getName())
-              .build();
-          symbol.setEnclosingScope(scope);
-          scope.add(symbol);
-        }
-      }
+      case ASTNameExpression name -> addVariable(name.getName(), scope);
       case ASTBracketExpression bracket -> addTargetSymbols(bracket.getExpression(), scope);
       case ASTSpreadListExpression starred -> addTargetSymbols(starred.getExpression(), scope);
       case ASTLiteralExpression literal -> {
@@ -56,6 +47,15 @@ public class PythonBasisScopesGenitor extends PythonBasisScopesGenitorTOP {
       // attributes and subscripts bind no name
       default -> {
       }
+    }
+  }
+  
+  /** Adds a variable, unless the name is already bound, e.g. by the same loop variable twice. */
+  public static void addVariable(String name, IPythonBasisScope scope) {
+    if (scope.resolveVariableMany(name).isEmpty()) {
+      VariableSymbol symbol = PythonBasisMill.variableSymbolBuilder().setName(name).build();
+      symbol.setEnclosingScope(scope);
+      scope.add(symbol);
     }
   }
   

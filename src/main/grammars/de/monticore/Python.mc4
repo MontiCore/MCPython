@@ -122,20 +122,41 @@ grammar Python extends  PythonBasis {
   ExpressionStatement implements Statement = ExpressionList STATEMENT_END;
 
   //Match statement
-  MatchStatement implements Statement = key("match") Expression ":" MatchBlock;
+  // match a, b: has a tuple as subject, as in CPython
+  MatchStatement implements Statement = key("match") subject:ExpressionList ":" MatchBlock;
   scope MatchBlock = BLOCK_START CaseStatement* BLOCK_END;
-  scope CaseStatement = key("case") CasePattern ("if" condition:Expression)? ":" StatementBlock;
+  // case a, *b: is a sequence without brackets
+  scope CaseStatement = key("case") (Pattern || ",")+ trailingComma:","? ("if" condition:Expression)? ":" StatementBlock;
 
-  // https://docs.python.org/3/reference/compound_stmts.html#grammar-token-python-grammar-patterns
-  CasePattern = OpenSequencePattern | Pattern;
-  Pattern = AsPattern | OrPattern;
-  AsPattern = OrPattern "as" Alias;
-  OrPattern = (ClosedPattern|| "|")+;
-  ClosedPattern = PyQualifiedName | "(" Pattern ")" | SequencePattern | Expression;
+  // Patterns as in CPython: https://docs.python.org/3/reference/compound_stmts.html#patterns
+  // They are no expressions: x binds a name, a | b is an alternative, C(x) matches an instance.
+  // The grammar over-approximates: *a outside a sequence and a as b as c parse.
+  interface Pattern;
+  AsPattern implements Pattern <10> = Pattern "as" target:Name;
+  OrPattern implements Pattern <20> = left:Pattern "|" right:Pattern;
 
-  SequencePattern = ("[" OpenSequencePattern? "]") | (paren:"(" OpenSequencePattern? ")");
-  OpenSequencePattern = (MaybeStarredPattern || ",")+ trailingComma:","?;
-  MaybeStarredPattern = (star:"*"? Name) | Pattern;
+  // 1, -1, 1 + 2j, -1.5 - 2j
+  SignedNumberPattern implements Pattern <100> =
+      negative:["-"]? NumericLiteral (operator:AdditiveOperator imaginary:NumericLiteral)?;
+  StringPattern implements Pattern <100> = StringsLiteralPython;
+  SingletonPattern implements Pattern <100> = NoneLiteral | BooleanLiteral;
+  // x, and _ as the wildcard
+  CapturePattern implements Pattern <100> = Name;
+  // a.b, a name with a dot is a value, not a capture
+  ValuePattern implements Pattern <110> = Name ("." Name)+;
+  ClassPattern implements Pattern <120> = cls:PyQualifiedName "(" (ClassPatternArgument || ",")* trailingComma:","? ")";
+  interface ClassPatternArgument;
+  PositionalPatternArgument implements ClassPatternArgument <10> = Pattern;
+  KeywordPatternArgument implements ClassPatternArgument <20> = Name "=" Pattern;
+  StarPattern implements Pattern <100> = "*" Name;
+  // (p) is a group, (p,) and () are sequences
+  GroupPattern implements Pattern <130> = "(" Pattern ")";
+  SequencePattern implements Pattern <100> = "[" (Pattern || ",")* trailingComma:","? "]"
+                                            | paren:"(" (Pattern || ",")* trailingComma:","? ")";
+  MappingPattern implements Pattern <100> = "{" (MappingPatternEntry || ",")* trailingComma:","? "}";
+  interface MappingPatternEntry;
+  KeyPatternEntry implements MappingPatternEntry = key:Pattern ":" value:Pattern;
+  DoubleStarPatternEntry implements MappingPatternEntry = "**" Name;
 
   //Other Statements
   DeleteStatement implements Statement= "del" (Expression || ",")+ ","? STATEMENT_END;
