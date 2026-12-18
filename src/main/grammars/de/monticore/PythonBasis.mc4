@@ -139,7 +139,7 @@ grammar PythonBasis extends MultilineString,
   DictEntry = key:VariableInit ":" value:VariableInit | SpreadMappingExpression;
 
   //Literals and helper-definitions regarding Strings
-  // the prefix touches the string: b 'x' is a name and a string (FINDINGS M-L8)
+  // the prefix touches the string: b 'x' is a name and a string
   MultiLineStringLiteral implements Literal = ({noSpace(2)}? StringModifier)? MultiLineStringToken;
 
   StringLiteralPython implements Literal = ({noSpace(2)}? StringModifier)? (sourceStrPy:StringPython | sourceStr:String);

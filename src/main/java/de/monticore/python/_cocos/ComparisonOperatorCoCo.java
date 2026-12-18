@@ -7,7 +7,7 @@ import de.monticore.pythonbasis._cocos.PythonBasisASTComparisonExpressionCoCo;
 import de.se_rwth.commons.logging.Log;
 
 /**
- * The grammar has one "not" before and one after the operator (DECISIONS D10), so it also reads
+ * The grammar has one "not" before and one after the operator, so it also reads
  * a not &lt; b and a is not in b. Python has only not in and is not.
  */
 public class ComparisonOperatorCoCo implements PythonBasisASTComparisonExpressionCoCo {

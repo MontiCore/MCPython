@@ -26,7 +26,7 @@ import de.se_rwth.commons.logging.Log;
 import java.util.List;
 
 /**
- * Targets are expressions in the grammar (DECISIONS D3), CPython allows only names, attributes,
+ * Targets are expressions in the grammar, CPython allows only names, attributes,
  * subscripts and, where a tuple may be assigned, tuples and lists of targets with at most one
  * starred target (star_targets in python.gram): f() = 1, a + b = 1 and *a, *b = c are no Python.
  */

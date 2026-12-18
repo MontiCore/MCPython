@@ -2,10 +2,22 @@
 <!-- This is a MontiCore alpha explanation, with plans to become MontiCore stable. -->
 
 # Python
-The Python language defines an almost complete subset of the Python programming language.  
-The goal is to analyze existing Python (research) software; therefore, the grammar and CoCos are somewhat simplified.  
-Because the parsed code is assumed to be valid Python, as verified by other tools, certain restrictions can be omitted, e.g., accepting code that is not strictly valid Python.  
-The focus is instead on building an abstract syntax that is easy to analyze within the MontiCore toolchain.
+The Python language covers Python 3 up to version 3.15
+(see `knownToBeUnsupported.md` for what is left).
+The goal is to analyze existing Python (research) software
+with an abstract syntax that is easy to analyze within the MontiCore toolchain.
+
+The abstract syntax follows the one of CPython (`python.gram` and the `ast` module):
+the same nodes, the same precedence and the same grouping,
+e.g. `a, b = c` has a tuple of targets
+and `if x: a; b` has both statements in its block.
+The Gradle task `pythonAst` compares the AST of every sample with the one of CPython.
+
+The grammar accepts more than Python where an exact grammar would be complicated
+(the pattern over-approximating grammar):
+targets are expressions, `not` may stand before every comparison operator,
+the arguments and parameters may come in any order.
+The default CoCos report what CPython rejects, see below.
 
 ## Whitespace sensitive parsing
 Since python is a whitespace sensitive language, some special adaptions to the language frontend have to be made.
@@ -28,9 +40,49 @@ def func2(x):
 func1()
 ```
 
-### Functionality (Cocos)
-Several requirements were implemented in the form of CoCos.  
-None of them is run by default (`PythonTool.runDefaultCoCos`): the default CoCos must never reject valid Python, but most of these CoCos do.  
+## Pretty printing
+`PythonMill.prettyPrint(ast, true)` prints the markers of the preprocessor
+(`⁏` for the end of a statement, `⦃` and `⦄` for a block),
+which MCPython parses again.
+`PythonLayout.toSource` turns this output into Python source.
+The Gradle task `pythonAst` checks it with CPython:
+the printed source of every sample compiles to the syntax tree of the sample.
+
+Handwritten printers replace the generated one where it does not print valid Python,
+each with the reason in its Javadoc
+(`PythonPrettyPrinter`, `PythonBasisPrettyPrinter`):
+the operators are enum productions,
+f-strings keep their text as it is,
+string prefixes touch the string (`b'x'`),
+`1 .real` keeps its space,
+and the import, arguments, list and tuple printers print only the tokens that were in the source.
+
+### Default CoCos
+`PythonTool.runDefaultCoCos` runs `PythonCoCos.createDefaultChecker()`.
+Its CoCos report compile errors of CPython that the grammar accepts,
+and none reports valid Python:
+`pythonAst` runs them on all samples (`cocos-*.md`),
+and the negative samples in `src/test/resources/python-negative` state the code they expect.
+
+| Code | CoCo | Reports, e.g. |
+|---|---|---|
+| `0xB4C01` | `AssignmentTargetCoCo` | `f() = 1`, `a + b = 1`, `*a, *b = c`, `del f()` |
+| `0xB4C02` | `ComparisonOperatorCoCo` | `a not < b`, `a == not b` |
+| `0xB4C03` | `ArgumentsCoCo` | `f(a, x for x in y)`, `f(a=1, b)`, `f(a=1, a=2)` |
+| `0xB4C04` | `ParametersCoCo` | `def f(a=1, b)`, `def f(a, a)`, `lambda x: int: x` |
+| `0xB4C05` | `ExpressionListCoCo` | `x = *a`, `x := 1` |
+| `0xB4C06` | `PatternCoCo` | `case {a: 1}:`, `case [*a, *b]:` |
+| `0xB4C07` | `StringPrefixCoCo` | `q'x'` |
+| `0xB4C08` | `StatementContextCoCo` | `return` outside a function, `break` outside a loop, `await` outside an async function, `lazy import` in a function |
+
+A CoCo with check methods for nodes of `Python` and of `PythonBasis`
+is added to the checker once for each of the two grammars:
+the checker runs all check methods of the CoCo for that grammar,
+so a second registration for the same grammar would report each error twice.
+
+### Optional CoCos
+Several further requirements were implemented in the form of CoCos.  
+None of them is run by default: they also reject valid Python.  
 They have to be added to a `PythonCoCoChecker` explicitly.
 
 | CoCo | Valid Python that it reports |

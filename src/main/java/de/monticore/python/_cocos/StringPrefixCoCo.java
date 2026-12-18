@@ -9,7 +9,7 @@ import de.monticore.pythonbasis._cocos.PythonBasisASTStringLiteralPythonCoCo;
 import de.se_rwth.commons.logging.Log;
 
 /**
- * The prefix of a string is a Name in the grammar (FINDINGS M-L8): only r, u, b and rb in any case
+ * The prefix of a string is a Name in the grammar: only r, u, b and rb in any case
  * and order are string prefixes (f and t are tokens of their own).
  */
 public class StringPrefixCoCo implements PythonBasisASTStringLiteralPythonCoCo,

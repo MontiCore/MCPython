@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * The order of the parameters, which the grammar does not fix (parameters in python.gram): no
  * parameter without default after one with a default (before * or *args), / and * at most once and
- * / before *, **kwargs last, every name once. A lambda has no annotations (DECISIONS D2: lambda
+ * / before *, **kwargs last, every name once. A lambda has no annotations (lambda
  * and def share FunctionParameters).
  */
 public class ParametersCoCo implements PythonBasisASTFunctionParametersCoCo,

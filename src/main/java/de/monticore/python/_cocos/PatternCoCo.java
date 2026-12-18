@@ -12,7 +12,7 @@ import de.monticore.python._ast.ASTValuePattern;
 import de.se_rwth.commons.logging.Log;
 
 /**
- * Patterns are over-approximated (DECISIONS D12): the key of a mapping pattern is only a literal
+ * Patterns are over-approximated: the key of a mapping pattern is only a literal
  * or a dotted name ({a: 1} is no Python), a sequence has at most one starred pattern.
  */
 public class PatternCoCo implements PythonASTKeyPatternEntryCoCo, PythonASTSequencePatternCoCo {

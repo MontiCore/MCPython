@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * The order of the arguments of a call, which the grammar does not fix (args in python.gram):
- * f(x for x in y) only alone (DECISIONS D11), no positional argument after a keyword argument or
+ * f(x for x in y) only alone, no positional argument after a keyword argument or
  * after **k, no *a after **k, every keyword only once.
  */
 public class ArgumentsCoCo implements PythonBasisASTArgumentsCoCo {
