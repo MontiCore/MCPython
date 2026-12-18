@@ -35,7 +35,9 @@ grammar PythonBasis extends MultilineString,
 
   // === string tokens for python ===
   //Often (mis)used as a multiline comment but can also be used as a string literal, thus we can not skip it
-  token MultiLineStringToken = ((("\'\'\'") .*? ("\'\'\'")) | ((DoubleQuoteMultilineStringDelimiter .*? DoubleQuoteMultilineStringDelimiter)));
+  // in the text at most two quotes in a row, a backslash escapes the next character (also a quote before the end)
+  token MultiLineStringToken = '\'' '\'' '\'' (~('\'' | '\\') | '\\' . | '\'' ~('\'' | '\\') | '\'' '\\' . | '\'' '\'' ~('\'' | '\\') | '\'' '\'' '\\' .)* '\'' '\'' '\''
+                             | '"' '"' '"' (~('"' | '\\') | '\\' . | '"' ~('"' | '\\') | '"' '\\' . | '"' '"' ~('"' | '\\') | '"' '"' '\\' .)* '"' '"' '"';
 
   //Double quoted Strings "Text"
   token String = '"' (StringDQCharactersPython)? '"' : {setText(getText().substring(1, getText().length() - 1));};
@@ -104,14 +106,17 @@ grammar PythonBasis extends MultilineString,
   fragment token DigitsPart = '0'..'9' ('_'? '0'..'9')*;
   token PyFloat = DigitsPart? '.' DigitsPart | DigitsPart '.';
   token FloatWithExponent = (DigitsPart | PyFloat) ('e'|'E') ('+' | '-')? DigitsPart;
-  token HexNumberToken = '0' 'x' ('0'..'9' | 'a'..'f' | 'A'..'F')+;
+  // 0x1F, 0o17, 0b101, also with upper case prefixes and an underscore after the prefix (0x_1f)
+  token PrefixedInteger = '0' ('x' | 'X') ('_'? ('0'..'9' | 'a'..'f' | 'A'..'F'))+
+                        | '0' ('o' | 'O') ('_'? '0'..'7')+
+                        | '0' ('b' | 'B') ('_'? '0'..'1')+;
 
   /*====================================== Literals ======================================*/
 
   interface NumericLiteral extends Literal;
 
   IntegerLiteral implements NumericLiteral <100> = Digits;
-  HexNumberLiteral implements NumericLiteral <100> = HexNumberToken;
+  PrefixedIntegerLiteral implements NumericLiteral <100> = PrefixedInteger;
   PyFloatLiteral implements NumericLiteral <100> = PyFloat;
   FloatWithExponentLiteral implements NumericLiteral <100> = FloatWithExponent;
   ImaginaryNumberLiteral implements NumericLiteral <200> = {noSpace(2)}? (Digits | PyFloat | FloatWithExponent) (key("j") | key("J"));

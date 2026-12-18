@@ -23,7 +23,9 @@ grammar Python extends  PythonBasis {
   StatementBlockBody = Statement+;
 
   // import statement
+  // lazy import (PEP 810, Python 3.15): lazy is a soft keyword, so it is a Name
   ImportStatement implements Statement =
+      ({next("lazy")}? lazy:Name)?
       ("from" {!next("import")}? (leadingDots:"."*) (module:PyQualifiedName)?)?
       "import"
           (
@@ -77,7 +79,7 @@ grammar Python extends  PythonBasis {
   //AliasedSingleExpressionPattern with a starred expression)
   interface ExceptPattern;
   AliasedSingleExpressionPattern implements ExceptPattern = Expression ("as" Alias)?;
-  ExpressionListing implements ExceptPattern = (Expression || ",")+;
+  ExpressionListing implements ExceptPattern = (Expression || ",")+ trailingComma:","?;
   ParenthesisedExpressionListing implements  ExceptPattern = "(" (Expression || ",")+ ")" ("as" Alias)?;
   // "as" only after a single type: Python rejects "except* A, B as e" (that needs parentheses)
   StarredExpressionListing implements ExceptPattern <10> = "*" Expression "as" Alias | "*" (Expression || ",")+;
@@ -135,9 +137,9 @@ grammar Python extends  PythonBasis {
   AsPattern implements Pattern <10> = Pattern "as" target:Name;
   OrPattern implements Pattern <20> = left:Pattern "|" right:Pattern;
 
-  // 1, -1, 1 + 2j, -1.5 - 2j
+  // 1, -1, +1 (Python 3.15, the + is not in the AST of CPython), 1 + 2j, -1.5 - 2j
   SignedNumberPattern implements Pattern <100> =
-      negative:["-"]? NumericLiteral (operator:AdditiveOperator imaginary:NumericLiteral)?;
+      (negative:["-"] | positive:["+"])? NumericLiteral (operator:AdditiveOperator imaginary:NumericLiteral)?;
   StringPattern implements Pattern <100> = StringsLiteralPython;
   SingletonPattern implements Pattern <100> = NoneLiteral | BooleanLiteral;
   // x, and _ as the wildcard

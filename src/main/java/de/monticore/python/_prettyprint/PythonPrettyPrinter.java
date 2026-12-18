@@ -25,6 +25,9 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
       CommentPrettyPrinter.printPreComments(node, getPrinter());
     }
     if ((node.isPresentModuleList())) {
+      if (node.isPresentLazy()) {
+        getPrinter().print(node.getLazy() + " ");
+      }
       if (!node.isEmptyLeadingDots() || node.isPresentModule()) {
         getPrinter().print("from ");
         
@@ -99,6 +102,9 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
     }
     if (node.isNegative()) {
       getPrinter().print("-");
+    }
+    if (node.isPositive()) {
+      getPrinter().print("+");
     }
     node.getNumericLiteral().accept(getTraverser());
     if (node.isPresentOperator()) {

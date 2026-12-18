@@ -221,11 +221,12 @@ public class PythonAstDump {
     String names = modules.isPresentStar() ? "[alias(*, -)]" : list(modules
         .getModuleWithOptionalAliasList(), m -> node("alias", m.getName().joined(), m
             .isPresentAlias() ? m.getAlias() : NONE));
+    String lazy = s.isPresentLazy() ? "Lazy" : "";
     if (s.isPresentModule() || !s.isEmptyLeadingDots()) {
       String module = s.isPresentModule() ? s.getModule().joined() : NONE;
-      return node("ImportFrom", module, names, String.valueOf(s.sizeLeadingDots()));
+      return node(lazy + "ImportFrom", module, names, String.valueOf(s.sizeLeadingDots()));
     }
-    return node("Import", names);
+    return node(lazy + "Import", names);
   }
   
   /** An elif is an if statement in the else part, as in CPython. */
@@ -277,7 +278,8 @@ public class PythonAstDump {
           type = expressions(p.getExpressionList(), false);
           alias = p.isPresentAlias() ? p.getAlias().getName() : NONE;
         }
-        case ASTExpressionListing p -> type = expressions(p.getExpressionList(), false);
+        case ASTExpressionListing p -> type = expressions(p.getExpressionList(), p
+            .isPresentTrailingComma());
         default -> type = unknown(s.getExceptPattern());
       }
     }
@@ -665,7 +667,12 @@ public class PythonAstDump {
   protected String literal(ASTLiteral literal) {
     return switch (literal) {
       case ASTIntegerLiteral l -> integer(l.getDigits(), 10);
-      case ASTHexNumberLiteral l -> integer(l.getHexNumberToken().substring(2), 16);
+      case ASTPrefixedIntegerLiteral l -> integer(l.getPrefixedInteger().substring(2), switch (l
+          .getPrefixedInteger().charAt(1)) {
+        case 'x', 'X' -> 16;
+        case 'o', 'O' -> 8;
+        default -> 2;
+      });
       case ASTPyFloatLiteral l -> number("Float", l.getPyFloat());
       case ASTFloatWithExponentLiteral l -> number("Float", l.getFloatWithExponent());
       case ASTImaginaryNumberLiteral l -> number("Imaginary", imaginaryDigits(l));
