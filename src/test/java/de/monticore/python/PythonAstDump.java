@@ -87,7 +87,7 @@ public class PythonAstDump {
     if (block.isPresentStatementBlockBody()) {
       return list(statements(block.getStatementBlockBody().getStatementList()));
     }
-    return list(statements(List.of(block.getStatement())));
+    return list(statements(block.getStatementList()));
   }
   
   protected String statement(ASTNode statement) {

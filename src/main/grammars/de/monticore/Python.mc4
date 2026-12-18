@@ -17,7 +17,9 @@ grammar Python extends  PythonBasis {
   interface Statement;
 
   // The StatementBlock represents a number of statements with the same indentation
-  scope StatementBlock = (BLOCK_START StatementBlockBody BLOCK_END) | Statement;
+  // On one line after the ":", all statements up to the line end belong to the block (if x: a; b). A ";" alone is a
+  // STATEMENT_END of the same line, the line end itself contains the marker of the preprocessor.
+  scope StatementBlock = (BLOCK_START StatementBlockBody BLOCK_END) | Statement ({sameLine()}? Statement)*;
   StatementBlockBody = Statement+;
 
   // import statement
@@ -177,6 +179,14 @@ grammar Python extends  PythonBasis {
   // The body of a class holds the same statements as any other block (CPython has one statement hierarchy too).
   // A function in it is a method, a docstring is an ExpressionStatement. Unlike StatementBlock it has no scope of its
   // own, so the methods and attributes stay in the scope of the class.
-  ClassStatementBlock = (BLOCK_START StatementBlockBody BLOCK_END) | Statement;
+  ClassStatementBlock = (BLOCK_START StatementBlockBody BLOCK_END) | Statement ({sameLine()}? Statement)*;
 
+  concept antlr {
+    parserjava {
+      // whether the last statement ended with a ";" and another one follows on the same line
+      public boolean sameLine() {
+        return ";".equals(_input.LT(-1).getText());
+      }
+    }
+  }
 }

@@ -131,7 +131,7 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
             initStatements = initBlock.getStatementBlockBody().getStatementList();
           }
           else {
-            initStatements = List.of(initBlock.getStatement());
+            initStatements = initBlock.getStatementList();
           }
           for (ASTStatement functionStatement : initStatements) {
             for (ASTExpression target : assignedTargets(functionStatement)) {
@@ -151,7 +151,7 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
   /** The statements of a class body; a one-line class ("class A: pass") has a single one. */
   public static List<ASTStatement> classBody(ASTClassStatementBlock block) {
     return block.isPresentStatementBlockBody() ? block.getStatementBlockBody().getStatementList()
-        : List.of(block.getStatement());
+        : block.getStatementList();
   }
   
   /**

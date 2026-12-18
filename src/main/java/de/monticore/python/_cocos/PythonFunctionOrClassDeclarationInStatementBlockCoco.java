@@ -16,7 +16,7 @@ public class PythonFunctionOrClassDeclarationInStatementBlockCoco implements
       statements = node.getStatementBlockBody().getStatementList();
     }
     else {
-      statements = List.of(node.getStatement());
+      statements = node.getStatementList();
     }
     for (ASTStatement statement : statements) {
       if (statement instanceof ASTFunctionDeclaration || statement instanceof ASTClassDeclaration) {
