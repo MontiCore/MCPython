@@ -20,7 +20,11 @@ public class PythonExpressionCoco implements PythonASTExpressionStatementCoCo,
   
   @Override
   public void check(ASTExpressionStatement node) {
-    for (ASTExpression expression : node.getExpressionList().getExpressionList()) {
+    // a yield has an effect
+    if (!(node.getExpressionOrYield() instanceof ASTExpressionList list)) {
+      return;
+    }
+    for (ASTExpression expression : list.getExpressionList()) {
       if (!(expression instanceof ASTCallExpression)) {
         Log.warn("Statement seems to have no effect " + node.get_SourcePositionStart());
       }

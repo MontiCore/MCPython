@@ -125,13 +125,13 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringField node) {
     getPrinter().print("{");
-    de.monticore.expressions.expressionsbasis._ast.ASTExpression first = node.getExpressionList()
-        .getExpression(0);
     // the text of {x=} is part of the value, so only there the space is left out where possible
-    if (!node.isSelfDocumenting() || startsWithBrace(first)) {
+    if (!node.isSelfDocumenting() || node
+        .getExpressionOrYield() instanceof de.monticore.pythonbasis._ast.ASTExpressionList list
+        && startsWithBrace(list.getExpression(0))) {
       getPrinter().print(" ");
     }
-    node.getExpressionList().accept(getTraverser());
+    node.getExpressionOrYield().accept(getTraverser());
     // without the space after the last token: the text of {x=} is part of the value
     getPrinter().stripTrailing();
     if (node.isSelfDocumenting()) {

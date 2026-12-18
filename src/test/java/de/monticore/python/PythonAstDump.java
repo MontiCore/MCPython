@@ -97,12 +97,12 @@ public class PythonAstDump {
       case ASTContinueStatement s -> "Continue";
       case ASTExpressionStatement s -> expressionStatement(s);
       case ASTAssignmentStatement s -> node("Assign", list(s.getTargetList(), this::expressionList),
-          expressionList(s.getValue()));
+          value(s.getValue()));
       case ASTAugmentedAssignmentStatement s -> node("AugAssign", expression(s.getTarget()),
-          augmentedOperator(s.getOperator()), expressionList(s.getValue()));
+          augmentedOperator(s.getOperator()), value(s.getValue()));
       case ASTAnnotatedAssignmentStatement s -> node("AnnAssign", expression(s.getTarget()),
-          expression(s.getAnnotation()), s.isPresentValue() ? expressionList(s.getValue()) : NONE,
-          simple(s.getTarget()));
+          expression(s.getAnnotation()), s.isPresentValue() ? value(s.getValue()) : NONE, simple(s
+              .getTarget()));
       case ASTTypeRuleStatement s -> {
         String parameters = typeParameters(s.isPresentTypeParameters(), s.isPresentTypeParameters()
             ? s.getTypeParameters() : null);
@@ -110,14 +110,6 @@ public class PythonAstDump {
       }
       case ASTReturnStatement s -> node("Return", optionalExpressions(s.getExpressionList(), s
           .isPresentTrailingComma()));
-      case ASTYieldStatement s -> {
-        String value = optionalExpressions(s.getExpressionList(), s.isPresentTrailingComma());
-        yield node("Expr", node("Yield", value));
-      }
-      case ASTYieldFromStatement s -> {
-        String value = expression(s.getExpression());
-        yield node("Expr", node("YieldFrom", value));
-      }
       case ASTRaiseStatement s -> {
         String exception = s.isPresentExpression() ? expression(s.getExpression()) : NONE;
         yield node("Raise", exception, s.isPresentCause() ? expression(s.getCause()) : NONE);
@@ -185,7 +177,24 @@ public class PythonAstDump {
   }
   
   protected String expressionStatement(ASTExpressionStatement statement) {
-    return node("Expr", expressionList(statement.getExpressionList()));
+    return node("Expr", value(statement.getExpressionOrYield()));
+  }
+  
+  /** The value of an assignment or statement: a tuple, one expression or a yield. */
+  protected String value(ASTExpressionOrYield value) {
+    return switch (value) {
+      case ASTExpressionList l -> expressionList(l);
+      case ASTYieldExpression y -> yieldExpression(y);
+      default -> throw new IllegalArgumentException(value.getClass().getName());
+    };
+  }
+  
+  protected String yieldExpression(ASTYieldExpression y) {
+    if (y.isYieldFrom()) {
+      return node("YieldFrom", expression(y.getExpression()));
+    }
+    return node("Yield", y.isPresentExpressionList() ? expressionList(y.getExpressionList())
+        : NONE);
   }
   
   protected String augmentedOperator(ASTAugmentedOperator operator) {
@@ -487,6 +496,7 @@ public class PythonAstDump {
       case ASTNameExpression e -> name(e.getName());
       case ASTLiteralExpression e -> literal(e.getLiteral());
       case ASTBracketExpression e -> expression(e.getExpression());
+      case ASTYieldGroupExpression e -> yieldExpression(e.getYieldExpression());
       case ASTFieldAccessExpression e -> node("Attribute", expression(e.getExpression()), e
           .getName());
       case ASTCallExpression e -> call(expression(e.getExpression()), e.getArguments());
@@ -755,7 +765,7 @@ public class PythonAstDump {
   
   /** {x!r:>10} is FormattedValue(x, 114, FStr([])), with the code point of the conversion. */
   protected String field(ASTFStringField field, boolean template) {
-    String value = expressionList(field.getExpressionList());
+    String value = value(field.getExpressionOrYield());
     int conversion = -1;
     if (field.isPresentConversion()) {
       conversion = field.getConversion().charAt(0);

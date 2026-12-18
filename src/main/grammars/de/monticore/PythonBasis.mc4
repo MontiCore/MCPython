@@ -140,7 +140,7 @@ grammar PythonBasis extends MultilineString,
   FStringText implements FStringPart = text:FTextSQ | text:FTextDQ | text:FTextTSQ | text:FTextTDQ
                                      | text:FQuoteTSQ | text:FQuoteTDQ | text:FSpecText;
   // {x=}, {x!r}, {x:>10}; the "}" is an RBrace, or an FSpecEnd after a format spec
-  FStringField implements FStringPart = (FOpenSQ | FOpenDQ | FOpenTSQ | FOpenTDQ | FOpenSpec) ExpressionList
+  FStringField implements FStringPart = (FOpenSQ | FOpenDQ | FOpenTSQ | FOpenTDQ | FOpenSpec) ExpressionOrYield
       selfDocumenting:["="]? ("!" conversion:Name)? (spec:[":"] FStringPart*)? (RBrace | FSpecEnd);
   StringModifier = /*{cmpTokenRegEx(1, "(r|b|u|R|B|U)+")}?*/ type:Name;
 
@@ -259,12 +259,18 @@ grammar PythonBasis extends MultilineString,
   ComprehensionFor = async:["async"]? "for" target:ExpressionList "in" iterable:Expression GeneratorFilter*;
 
   // star_expressions of CPython: expressions separated by commas, a tuple without parentheses if there is a comma
-  ExpressionList = (Expression || ",")+ trailingComma:","?;
+  ExpressionList implements ExpressionOrYield = (Expression || ",")+ trailingComma:","?;
   astrule ExpressionList = method public boolean isTuple() {
     return getExpressionList().size() > 1 || isPresentTrailingComma();
   };
 
   GeneratorFilter = "if" condition:Expression;
+
+  // yield is an expression only where CPython allows it (yield_expr in python.gram): in parentheses, as the value of
+  // an assignment, as a statement and in an f-string field. So yield yield is no Python, as in CPython.
+  interface ExpressionOrYield;
+  YieldExpression implements ExpressionOrYield = "yield" (yieldFrom:["from"] Expression | ExpressionList)?;
+  YieldGroupExpression implements Expression <310> = "(" YieldExpression ")";
 
   /*====================================== Type parameters ======================================*/
 

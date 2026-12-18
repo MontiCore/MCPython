@@ -94,15 +94,15 @@ grammar Python extends  PythonBasis {
 
   // Assignments, as in CPython: the targets are expressions (a, b[0], c.d = e), a CoCo has to check them.
   // x = y = 1 is one assignment with two targets.
-  AssignmentStatement implements Statement = (target:ExpressionList "=")+ value:ExpressionList STATEMENT_END;
+  AssignmentStatement implements Statement = (target:ExpressionList "=")+ value:ExpressionOrYield STATEMENT_END;
 
   enum AugmentedOperator = "+=" | "-=" | "*=" | "@=" | "/=" | "//=" | "%=" | "**=" | ">>=" | "<<=" | "&=" | "^=" | "|=";
   AugmentedAssignmentStatement implements Statement =
-      target:Expression operator:AugmentedOperator value:ExpressionList STATEMENT_END;
+      target:Expression operator:AugmentedOperator value:ExpressionOrYield STATEMENT_END;
 
   // also without a value: x: int
   AnnotatedAssignmentStatement implements Statement =
-      target:Expression ":" annotation:Expression ("=" value:ExpressionList)? STATEMENT_END;
+      target:Expression ":" annotation:Expression ("=" value:ExpressionOrYield)? STATEMENT_END;
 
   GlobalVariableDeclaration implements Statement = "global" names:(Name || ",")+ STATEMENT_END;
   NonLocalVariableDeclaration implements Statement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
@@ -115,13 +115,11 @@ grammar Python extends  PythonBasis {
 
   //Behaviour statements
   ReturnStatement implements Statement = "return" (Expression || ",")* trailingComma:","? STATEMENT_END;
-  YieldStatement implements Statement = "yield" (Expression || ",")* trailingComma:","? STATEMENT_END;
-  YieldFromStatement implements Statement = "yield" "from" Expression STATEMENT_END; //PEP380
   RaiseStatement implements Statement = "raise" (Expression ("from" cause:Expression)?)? STATEMENT_END;
 
   //Typing related statements
   symbol TypeRuleStatement implements Statement = key("type") Name TypeParameters? "=" Expression STATEMENT_END;
-  ExpressionStatement implements Statement = ExpressionList STATEMENT_END;
+  ExpressionStatement implements Statement = ExpressionOrYield STATEMENT_END;
 
   //Match statement
   // match a, b: has a tuple as subject, as in CPython
