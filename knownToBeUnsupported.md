@@ -40,7 +40,8 @@ These compile errors of CPython are not reported yet:
   `PythonLayout.toSource` turns its output into Python source.
 - Comments are kept, but the layout is not:
   blank lines, the spaces in `{x = }` of an f-string,
-  and line breaks inside brackets are lost.
+  and line breaks inside brackets are lost,
+  as are comments inside the field of an f-string.
 - Type comments (`# type: int`) are comments only.
 - In `{x = }` and in a t-string the text of the expression is part of the value,
   so the pretty printer prints the source of such an expression as it was parsed.
