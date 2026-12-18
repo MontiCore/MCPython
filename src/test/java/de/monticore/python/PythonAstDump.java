@@ -8,6 +8,7 @@ import de.monticore.expressions.expressionsbasis._ast.ASTNameExpression;
 import de.monticore.literals.mcliteralsbasis._ast.ASTLiteral;
 import de.monticore.python._ast.*;
 import de.monticore.pythonbasis._ast.*;
+import de.monticore.python._symboltable.PythonScopesGenitor;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -95,8 +96,6 @@ public class PythonAstDump {
       case ASTBreakStatement s -> "Break";
       case ASTContinueStatement s -> "Continue";
       case ASTExpressionStatement s -> expressionStatement(s);
-      case ASTLiteralStatement s -> node("Expr", literal(s.getLiteral()));
-      case ASTClassCommentStatement s -> node("Expr", literal(s.getMultiLineStringLiteral()));
       case ASTAssignmentStatement s -> node("Assign", list(s.getTargetList(), this::expressionList),
           expressionList(s.getValue()));
       case ASTAugmentedAssignmentStatement s -> node("AugAssign", expression(s.getTarget()),
@@ -152,15 +151,6 @@ public class PythonAstDump {
         String typeParameters = typeParameters(s.isPresentTypeParameters(), s
             .isPresentTypeParameters() ? s.getTypeParameters() : null);
         String parameters = parameters(s.getFunctionParameters().getFunctionParameterList());
-        yield node(s.isPresentAsync() ? "AsyncFunctionDef" : "FunctionDef", s.getName(), parameters,
-            block(s.getStatementBlock()), decorators(s.getPyDecoratorList()), returns,
-            typeParameters);
-      }
-      case ASTClassFunctionDeclaration s -> {
-        String returns = s.isPresentReturnType() ? expression(s.getReturnType()) : NONE;
-        String typeParameters = typeParameters(s.isPresentTypeParameters(), s
-            .isPresentTypeParameters() ? s.getTypeParameters() : null);
-        String parameters = parameters(s.getClassFunctionParameters().getFunctionParameterList());
         yield node(s.isPresentAsync() ? "AsyncFunctionDef" : "FunctionDef", s.getName(), parameters,
             block(s.getStatementBlock()), decorators(s.getPyDecoratorList()), returns,
             typeParameters);
@@ -284,14 +274,7 @@ public class PythonAstDump {
   }
   
   protected String classDeclaration(ASTClassDeclaration s) {
-    ASTClassStatementBlock block = s.getClassStatementBlock();
-    List<ASTClassStatement> body;
-    if (block.isPresentClassStatementBlockBody()) {
-      body = block.getClassStatementBlockBody().getClassStatementList();
-    }
-    else {
-      body = List.of(block.getClassStatement());
-    }
+    List<ASTStatement> body = PythonScopesGenitor.classBody(s.getClassStatementBlock());
     // the bases and keywords as in a call: Call(function, bases, keywords)
     List<String> bases = new ArrayList<>();
     List<String> keywords = new ArrayList<>();

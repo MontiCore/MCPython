@@ -1,7 +1,6 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._cocos;
 
-import de.monticore.python._ast.ASTClassFunctionDeclaration;
 import de.monticore.python._ast.ASTFunctionDeclaration;
 import de.monticore.pythonbasis._ast.ASTFunctionParameter;
 import de.monticore.python._ast.ASTSimpleFunctionDeclaration;
@@ -24,10 +23,6 @@ public class PythonFunctionDuplicateParameterNameCoco implements PythonASTFuncti
     
     if (node instanceof ASTSimpleFunctionDeclaration simpleFunctionDeclaration) {
       parameters.addAll(simpleFunctionDeclaration.getFunctionParameters()
-          .getFunctionParameterList());
-    }
-    else if (node instanceof ASTClassFunctionDeclaration classFunctionDeclaration) {
-      parameters.addAll(classFunctionDeclaration.getClassFunctionParameters()
           .getFunctionParameterList());
     }
     

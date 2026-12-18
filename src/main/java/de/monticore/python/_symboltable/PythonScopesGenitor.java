@@ -85,28 +85,13 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
     this.checkNameIsKeyword(node.getSymbol());
   }
   
-  @Override
-  public void endVisit(ASTClassFunctionDeclaration node) {
-    super.endVisit(node);
-    this.checkNameIsKeyword(node.getSymbol());
-  }
-  
   // create class field symbols via the __init__ method
   @Override
   public void visit(ASTClassDeclaration node) {
     super.visit(node);
     
-    ASTClassStatementBlock block = node.getClassStatementBlock();
-    // one-line classes (e.g. "class A: pass") have a single ClassStatement instead of a body
-    List<ASTClassStatement> classStatements;
-    if (block.isPresentClassStatementBlockBody()) {
-      classStatements = block.getClassStatementBlockBody().getClassStatementList();
-    }
-    else {
-      classStatements = List.of(block.getClassStatement());
-    }
-    for (ASTClassStatement classStatement : classStatements) {
-      if (classStatement instanceof ASTClassFunctionDeclaration functionDeclaration) {
+    for (ASTStatement classStatement : classBody(node.getClassStatementBlock())) {
+      if (classStatement instanceof ASTSimpleFunctionDeclaration functionDeclaration) {
         if (functionDeclaration.getName().equals("__init__")) {
           ASTStatementBlock initBlock = functionDeclaration.getStatementBlock();
           // a one-line __init__ (e.g. "def __init__(self): self.x = 1") has a single Statement
@@ -130,6 +115,12 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
         }
       }
     }
+  }
+  
+  /** The statements of a class body; a one-line class ("class A: pass") has a single one. */
+  public static List<ASTStatement> classBody(ASTClassStatementBlock block) {
+    return block.isPresentStatementBlockBody() ? block.getStatementBlockBody().getStatementList()
+        : List.of(block.getStatement());
   }
   
   /**

@@ -26,9 +26,9 @@ public class PythonDuplicateFunctionAndClassCoco implements PythonASTPythonScrip
   
   @Override
   public void check(ASTClassStatementBlock node) {
-    // one-line classes (e.g. "class A: pass") have a single ClassStatement instead of a body
-    if (node.isPresentClassStatementBlockBody()) {
-      this.check(node.getClassStatementBlockBody().getClassStatementList());
+    // one-line classes (e.g. "class A: pass") have a single Statement instead of a body
+    if (node.isPresentStatementBlockBody()) {
+      this.check(node.getStatementBlockBody().getStatementList());
     }
   }
   

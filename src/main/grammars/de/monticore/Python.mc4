@@ -21,7 +21,7 @@ grammar Python extends  PythonBasis {
   StatementBlockBody = Statement+;
 
   // import statement
-  ImportStatement implements Statement,ClassStatement =
+  ImportStatement implements Statement =
       ("from" {!next("import")}? (leadingDots:"."*) (module:PyQualifiedName)?)?
       "import"
           (
@@ -35,30 +35,30 @@ grammar Python extends  PythonBasis {
   ModuleWithOptionalAlias = name:PyQualifiedName ("as" alias:Name)?;
 
   //Conditional statements
-  IfStatement implements Statement,ClassStatement = "if"   condition:Expression     ":" thenStatement:StatementBlock
+  IfStatement implements Statement = "if"   condition:Expression     ":" thenStatement:StatementBlock
                                    ("elif" elifCondition:Expression ":" elifStatement:StatementBlock )*
                                    ElseStatementPart?;
   ElseStatementPart = "else" ":" StatementBlock;
-  ConditionalExecutionStatement implements Statement ,ClassStatement= "if" condition: Expression ":" Expression;
+  ConditionalExecutionStatement implements Statement= "if" condition: Expression ":" Expression;
 
   //assert statement
-  AssertStatement implements Statement,ClassStatement = "assert" condition:Expression ("," errorMessage:Expression)? STATEMENT_END;
+  AssertStatement implements Statement = "assert" condition:Expression ("," errorMessage:Expression)? STATEMENT_END;
 
   //for statement
-  scope ForStatement implements Statement,ClassStatement = async:"async"? "for" target:ExpressionList "in" iterable:ExpressionList ":" StatementBlock
+  scope ForStatement implements Statement = async:"async"? "for" target:ExpressionList "in" iterable:ExpressionList ":" StatementBlock
                                             ElseStatementPart? ;
 
   //while statement
-  WhileStatement implements Statement,ClassStatement = "while" condition:Expression ":" StatementBlock
+  WhileStatement implements Statement = "while" condition:Expression ":" StatementBlock
                                       ElseStatementPart? ;
 
   //Control-flow statements
-  PassStatement implements Statement, ClassStatement = "pass" STATEMENT_END;
+  PassStatement implements Statement = "pass" STATEMENT_END;
   BreakStatement implements Statement = "break" STATEMENT_END;
   ContinueStatement implements Statement = "continue" STATEMENT_END;
 
   // try-except-finally statement
-  TryExceptStatement implements Statement,ClassStatement = "try" ":" tryStatement:StatementBlock
+  TryExceptStatement implements Statement = "try" ":" tryStatement:StatementBlock
                                               (
                                                   (
                                                         ExceptStatement+
@@ -83,7 +83,7 @@ grammar Python extends  PythonBasis {
 
   //With open file statement
   // with (a, b): is two items, as in CPython: the parenthesized items come first. with (a, b) as c: is one item.
-  scope WithStatement implements Statement,ClassStatement = async:"async"? "with"
+  scope WithStatement implements Statement = async:"async"? "with"
       ( paren:"(" (WithStatementContents || ",")+ trailingComma:","? ")" | (WithStatementContents || ",")+ )
       ":" StatementBlock ;
 
@@ -92,18 +92,18 @@ grammar Python extends  PythonBasis {
 
   // Assignments, as in CPython: the targets are expressions (a, b[0], c.d = e), a CoCo has to check them.
   // x = y = 1 is one assignment with two targets.
-  AssignmentStatement implements Statement,ClassStatement = (target:ExpressionList "=")+ value:ExpressionList STATEMENT_END;
+  AssignmentStatement implements Statement = (target:ExpressionList "=")+ value:ExpressionList STATEMENT_END;
 
   enum AugmentedOperator = "+=" | "-=" | "*=" | "@=" | "/=" | "//=" | "%=" | "**=" | ">>=" | "<<=" | "&=" | "^=" | "|=";
-  AugmentedAssignmentStatement implements Statement,ClassStatement =
+  AugmentedAssignmentStatement implements Statement =
       target:Expression operator:AugmentedOperator value:ExpressionList STATEMENT_END;
 
   // also without a value: x: int
-  AnnotatedAssignmentStatement implements Statement,ClassStatement =
+  AnnotatedAssignmentStatement implements Statement =
       target:Expression ":" annotation:Expression ("=" value:ExpressionList)? STATEMENT_END;
 
-  GlobalVariableDeclaration implements Statement,ClassStatement = "global" names:(Name || ",")+ STATEMENT_END;
-  NonLocalVariableDeclaration implements Statement,ClassStatement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
+  GlobalVariableDeclaration implements Statement = "global" names:(Name || ",")+ STATEMENT_END;
+  NonLocalVariableDeclaration implements Statement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
 
   //function declaration statement and function argument definitions
   interface FunctionDeclaration extends Function = Name ;
@@ -115,14 +115,14 @@ grammar Python extends  PythonBasis {
   ReturnStatement implements Statement = "return" (Expression || ",")* trailingComma:","? STATEMENT_END;
   YieldStatement implements Statement = "yield" (Expression || ",")* trailingComma:","? STATEMENT_END;
   YieldFromStatement implements Statement = "yield" "from" Expression STATEMENT_END; //PEP380
-  RaiseStatement implements Statement,ClassStatement = "raise" (Expression ("from" cause:Expression)?)? STATEMENT_END;
+  RaiseStatement implements Statement = "raise" (Expression ("from" cause:Expression)?)? STATEMENT_END;
 
   //Typing related statements
-  symbol TypeRuleStatement implements Statement,ClassStatement = key("type") Name TypeParameters? "=" Expression STATEMENT_END;
-  ExpressionStatement implements Statement,ClassStatement = ExpressionList STATEMENT_END;
+  symbol TypeRuleStatement implements Statement = key("type") Name TypeParameters? "=" Expression STATEMENT_END;
+  ExpressionStatement implements Statement = ExpressionList STATEMENT_END;
 
   //Match statement
-  MatchStatement implements Statement,ClassStatement = key("match") Expression ":" MatchBlock;
+  MatchStatement implements Statement = key("match") Expression ":" MatchBlock;
   scope MatchBlock = BLOCK_START CaseStatement* BLOCK_END;
   scope CaseStatement = key("case") CasePattern ("if" condition:Expression)? ":" StatementBlock;
 
@@ -138,9 +138,8 @@ grammar Python extends  PythonBasis {
   MaybeStarredPattern = (star:"*"? Name) | Pattern;
 
   //Other Statements
-  DeleteStatement implements Statement,ClassStatement= "del" (Expression || ",")+ ","? STATEMENT_END;
-  LiteralStatement implements ClassStatement = Literal STATEMENT_END;
-  EmptyStatement implements Statement, ClassStatement = STATEMENT_END;
+  DeleteStatement implements Statement= "del" (Expression || ",")+ ","? STATEMENT_END;
+  EmptyStatement implements Statement = STATEMENT_END;
   PyDecorator = "@" Expression STATEMENT_END;
   symbol Alias = Name;
 
@@ -150,21 +149,13 @@ grammar Python extends  PythonBasis {
   interface scope symbol PythonClass = Name ;
 
   // class declaration statement
-  ClassDeclaration implements PythonClass, Statement, ClassStatement = PyDecorator* "class" Name TypeParameters?
+  ClassDeclaration implements PythonClass, Statement = PyDecorator* "class" Name TypeParameters?
       // bases and keywords like the arguments of a call: class C(A, *bases, metaclass=M, **k)
       Arguments? ":" ClassStatementBlock ;
 
-  interface ClassStatement;
-
-  ClassStatementBlock = (BLOCK_START ClassStatementBlockBody BLOCK_END)|ClassStatement;
-  ClassStatementBlockBody = ClassStatement+;
-
-  ClassFunctionDeclaration implements FunctionDeclaration, ClassStatement = PyDecorator* async:"async"? "def" Name TypeParameters?
- "(" ClassFunctionParameters ")" ("->" returnType:Expression)? ":" StatementBlock;
-
-  ClassFunctionParameters = (FunctionParameter || ",")* trailingComma:","?;
-
-  ClassCommentStatement implements ClassStatement = MultiLineStringLiteral STATEMENT_END;
-
+  // The body of a class holds the same statements as any other block (CPython has one statement hierarchy too).
+  // A function in it is a method, a docstring is an ExpressionStatement. Unlike StatementBlock it has no scope of its
+  // own, so the methods and attributes stay in the scope of the class.
+  ClassStatementBlock = (BLOCK_START StatementBlockBody BLOCK_END) | Statement;
 
 }

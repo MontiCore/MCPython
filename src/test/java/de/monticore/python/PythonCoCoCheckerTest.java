@@ -8,6 +8,7 @@ import de.monticore.python._cocos.PythonCoCoChecker;
 import de.monticore.python._cocos.PythonExpressionCoco;
 import de.monticore.python._cocos.PythonFunctionArgumentSizeCoco;
 import de.monticore.python._cocos.PythonVariableOrFunctionOrClassExistsCoco;
+import de.monticore.python._cocos.SelfParameterIsFirstCoCo;
 import de.monticore.python._parser.PythonParser;
 import de.se_rwth.commons.logging.Finding;
 import de.se_rwth.commons.logging.Log;
@@ -117,6 +118,32 @@ public class PythonCoCoCheckerTest {
     PythonMill.scopesGenitorDelegator().createFromAST(ast);
     PythonCoCoChecker checker = new PythonCoCoChecker();
     checker.addCoCo(new PythonVariableOrFunctionOrClassExistsCoco());
+    checker.checkAll(ast);
+    return new ArrayList<>(Log.getFindings());
+  }
+  
+  // a method is a function directly in the body of a class
+  @Test
+  public void selfParameterIsFirst() throws IOException {
+    LogStub.init();
+    Log.enableFailQuick(false);
+    assertTrue(runSelfParameterCocoOnString("class A:\n    def m(x, self): pass\n").stream()
+        .anyMatch(f -> f.isError() && f.getMsg().startsWith("Parameter 'self' must be the first")));
+    assertTrue(runSelfParameterCocoOnString("class A:\n    def m(self, x): pass\n").stream()
+        .noneMatch(Finding::isError));
+    // not a method
+    assertTrue(runSelfParameterCocoOnString("def f(x, self): pass\n").stream().noneMatch(
+        Finding::isError));
+    assertTrue(runSelfParameterCocoOnString(
+        "class A:\n    def m(self):\n        def f(x, self): pass\n").stream().noneMatch(
+            Finding::isError));
+  }
+  
+  private List<Finding> runSelfParameterCocoOnString(String model) throws IOException {
+    Log.clearFindings();
+    ASTPythonScript ast = new PythonParser().parse_String(model).get();
+    PythonCoCoChecker checker = new PythonCoCoChecker();
+    checker.addCoCo(new SelfParameterIsFirstCoCo());
     checker.checkAll(ast);
     return new ArrayList<>(Log.getFindings());
   }
