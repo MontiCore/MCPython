@@ -116,9 +116,10 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   /**
    * Prints a replacement field. A space follows the "{", as "{{" would be a brace in the text if
    * the field starts with a set or dict. The text of the expression is part of the value in {x = }
-   * and in a t-string, so the source of the expression is printed as it was, if the parser kept it
-   * (ASTFStringField.expressionSource). A transformation that changes the expression of a parsed
-   * field must therefore set its "{" token to "{" again, or the old source is printed.
+   * and in a t-string, so there the parser keeps the source of the expression
+   * (ASTFStringField.expressionSource) and it is printed as it was. A transformation that changes
+   * the expression of such a field must set its "{" token to "{" again, or the old source is
+   * printed.
    */
   @Override
   public void handle(de.monticore.pythonbasis._ast.ASTFStringField node) {

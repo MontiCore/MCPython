@@ -42,8 +42,8 @@ These compile errors of CPython are not reported yet:
   blank lines, the spaces in `{x = }` of an f-string,
   and line breaks inside brackets are lost.
 - Type comments (`# type: int`) are comments only.
-- The source of the expression of an f-string field is printed as it was parsed,
-  as it is part of the value in `{x = }` and in a t-string.
+- In `{x = }` and in a t-string the text of the expression is part of the value,
+  so the pretty printer prints the source of such an expression as it was parsed.
   A transformation that changes such an expression must reset the `{` token of the field.
 
 ## Python 2

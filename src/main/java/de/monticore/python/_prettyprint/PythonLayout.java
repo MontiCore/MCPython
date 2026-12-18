@@ -23,12 +23,26 @@ public class PythonLayout {
     lexer.removeErrorListeners();
     StringBuilder source = new StringBuilder();
     int depth = 0;
+    // the open f-strings and t-strings: in their fields spaces and line ends stay as they are, the
+    // text of {x = } is part of the value
+    int strings = 0;
     boolean lineStart = true;
     for (Token token = lexer.nextToken(); token.getType() != Token.EOF; token = lexer.nextToken()) {
       int type = token.getType();
       // the source text: the lexer removes the quotes from the text of some string tokens
       String text = input.getText(Interval.of(token.getStartIndex(), token.getStopIndex()));
-      if (type == PythonAntlrLexer.STATEMENT_END && text.contains("\u204f")) {
+      if (type == PythonAntlrLexer.FStartSQ || type == PythonAntlrLexer.FStartDQ || type
+          == PythonAntlrLexer.FStartTSQ || type == PythonAntlrLexer.FStartTDQ) {
+        strings++;
+      }
+      else if (type == PythonAntlrLexer.FEndSQ || type == PythonAntlrLexer.FEndDQ || type
+          == PythonAntlrLexer.FEndTSQ || type == PythonAntlrLexer.FEndTDQ) {
+        strings--;
+      }
+      if (type == PythonAntlrLexer.WS && strings > 0) {
+        source.append(text);
+      }
+      else if (type == PythonAntlrLexer.STATEMENT_END && text.contains("\u204f")) {
         lineStart = newLine(source, lineStart);
       }
       else if (type == PythonAntlrLexer.BLOCK_START) {

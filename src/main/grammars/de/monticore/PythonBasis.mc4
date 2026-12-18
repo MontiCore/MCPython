@@ -158,8 +158,8 @@ grammar PythonBasis extends MultilineString,
   // {x=}, {x!r}, {x:>10}; the "}" is an RBrace, or an FSpecEnd after a format spec
   FStringField implements FStringPart = (FOpenSQ | FOpenDQ | FOpenTSQ | FOpenTDQ | FOpenSpec) ExpressionOrYield
       selfDocumenting:["="]? ("!" conversion:Name)? (spec:[":"] FStringPart*)? (RBrace | FSpecEnd);
-  // The lexer appends the source of the expression to the "{" (nextToken): in {x = } and in a t-string the text of
-  // the expression is part of the value, so the pretty printer prints it as it was.
+  // In {x = } and in a t-string the text of the expression is part of the value: there the lexer appends the source of
+  // the expression to the "{" (nextToken), and the pretty printer prints it as it was.
   astrule FStringField = method public java.util.Optional<String> expressionSource() {
     String open = isPresentFOpenSQ() ? getFOpenSQ() : isPresentFOpenDQ() ? getFOpenDQ()
         : isPresentFOpenTSQ() ? getFOpenTSQ() : isPresentFOpenTDQ() ? getFOpenTDQ()
@@ -342,13 +342,18 @@ grammar PythonBasis extends MultilineString,
       private final java.util.ArrayList<Integer> fieldDepths = new java.util.ArrayList<>();
       // per open replacement field: its "{", until the source of the expression is appended to it
       private final java.util.ArrayList<org.antlr.v4.runtime.CommonToken> fieldOpens = new java.util.ArrayList<>();
-      // per open f-string or t-string, innermost last: whether it is raw
+      // per open f-string or t-string, innermost last: whether it is raw, whether it is a t-string
       private final java.util.ArrayList<Boolean> rawStrings = new java.util.ArrayList<>();
+      private final java.util.ArrayList<Boolean> templateStrings = new java.util.ArrayList<>();
+      // the type of the last token on the default channel
+      private int previousType = -1;
 
-      // the "{" of the field gets the source up to the "!", ":" or "}" of the field, "=" and spaces included
+      // in {x = } and in a t-string the "{" of the field gets the source up to the "!", ":" or "}" of the field, "=" and
+      // spaces included
       private void appendSource(int field, org.antlr.v4.runtime.Token end) {
         org.antlr.v4.runtime.CommonToken open = fieldOpens.get(field);
-        if (open != null) {
+        boolean template = !templateStrings.isEmpty() && templateStrings.get(templateStrings.size() - 1);
+        if (open != null && (template || previousType == EQUALS)) {
           open.setText("{" + _input.getText(org.antlr.v4.runtime.misc.Interval.of(open.getStopIndex() + 1,
               end.getStartIndex() - 1)));
           fieldOpens.set(field, null);
@@ -385,10 +390,13 @@ grammar PythonBasis extends MultilineString,
         int type = next.getType();
         int last = fieldDepths.size() - 1;
         if (type == FStartSQ || type == FStartDQ || type == FStartTSQ || type == FStartTDQ) {
-          rawStrings.add(next.getText().toLowerCase().contains("r"));
+          String prefix = next.getText().toLowerCase();
+          rawStrings.add(prefix.contains("r"));
+          templateStrings.add(prefix.contains("t"));
         }
         else if ((type == FEndSQ || type == FEndDQ || type == FEndTSQ || type == FEndTDQ) && !rawStrings.isEmpty()) {
           rawStrings.remove(rawStrings.size() - 1);
+          templateStrings.remove(templateStrings.size() - 1);
         }
         else if ((type == FTextSQ || type == FTextDQ || type == FTextTSQ || type == FTextTDQ) && !rawStrings.isEmpty()
             && rawStrings.get(rawStrings.size() - 1) && rawFieldStart(next.getText()) >= 0) {
@@ -452,6 +460,9 @@ grammar PythonBasis extends MultilineString,
             appendSource(last, colon);
             pushMode(FSPEC);
           }
+        }
+        if (next.getChannel() == org.antlr.v4.runtime.Token.DEFAULT_CHANNEL) {
+          previousType = next.getType();
         }
         return next;
       }
