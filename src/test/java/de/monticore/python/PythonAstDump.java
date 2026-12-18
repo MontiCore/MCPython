@@ -102,11 +102,11 @@ public class PythonAstDump {
       case ASTAugmentedAssignmentStatement s -> node("AugAssign", expression(s.getTarget()),
           augmentedOperator(s.getOperator()), expressionList(s.getValue()));
       case ASTAnnotatedAssignmentStatement s -> node("AnnAssign", expression(s.getTarget()),
-          annotation(s.getTypeAnnotation()), s.isPresentValue() ? expressionList(s.getValue())
-              : NONE, simple(s.getTarget()));
+          expression(s.getAnnotation()), s.isPresentValue() ? expressionList(s.getValue()) : NONE,
+          simple(s.getTarget()));
       case ASTTypeRuleStatement s -> {
-        String parameters = typeParameters(s.isPresentGenericsAnnotation(), s
-            .isPresentGenericsAnnotation() ? s.getGenericsAnnotation() : null);
+        String parameters = typeParameters(s.isPresentTypeParameters(), s.isPresentTypeParameters()
+            ? s.getTypeParameters() : null);
         yield node("TypeAlias", name(s.getName()), parameters, expression(s.getExpression()));
       }
       case ASTReturnStatement s -> node("Return", optionalExpressions(s.getExpressionList(), s
@@ -148,18 +148,18 @@ public class PythonAstDump {
       }
       case ASTTryExceptStatement s -> tryStatement(s);
       case ASTSimpleFunctionDeclaration s -> {
-        String returns = s.isPresentReturnType() ? annotation(s.getReturnType()) : NONE;
-        String typeParameters = typeParameters(s.isPresentGenericsAnnotation(), s
-            .isPresentGenericsAnnotation() ? s.getGenericsAnnotation() : null);
+        String returns = s.isPresentReturnType() ? expression(s.getReturnType()) : NONE;
+        String typeParameters = typeParameters(s.isPresentTypeParameters(), s
+            .isPresentTypeParameters() ? s.getTypeParameters() : null);
         String parameters = parameters(s.getFunctionParameters().getFunctionParameterList());
         yield node(s.isPresentAsync() ? "AsyncFunctionDef" : "FunctionDef", s.getName(), parameters,
             block(s.getStatementBlock()), decorators(s.getPyDecoratorList()), returns,
             typeParameters);
       }
       case ASTClassFunctionDeclaration s -> {
-        String returns = s.isPresentReturnType() ? annotation(s.getReturnType()) : NONE;
-        String typeParameters = typeParameters(s.isPresentGenericsAnnotation(), s
-            .isPresentGenericsAnnotation() ? s.getGenericsAnnotation() : null);
+        String returns = s.isPresentReturnType() ? expression(s.getReturnType()) : NONE;
+        String typeParameters = typeParameters(s.isPresentTypeParameters(), s
+            .isPresentTypeParameters() ? s.getTypeParameters() : null);
         String parameters = parameters(s.getClassFunctionParameters().getFunctionParameterList());
         yield node(s.isPresentAsync() ? "AsyncFunctionDef" : "FunctionDef", s.getName(), parameters,
             block(s.getStatementBlock()), decorators(s.getPyDecoratorList()), returns,
@@ -284,11 +284,6 @@ public class PythonAstDump {
   }
   
   protected String classDeclaration(ASTClassDeclaration s) {
-    // the bases and their annotations ("Base[int]") are two lists, so it is not known which
-    // annotation belongs to which base
-    if (!s.getTypeAnnotationList().isEmpty()) {
-      return unknown(s);
-    }
     ASTClassStatementBlock block = s.getClassStatementBlock();
     List<ASTClassStatement> body;
     if (block.isPresentClassStatementBlockBody()) {
@@ -297,12 +292,16 @@ public class PythonAstDump {
     else {
       body = List.of(block.getClassStatement());
     }
-    String bases = list(s.getSuperClassesList(), this::qualifiedName);
-    String keywords = list(s.getArgumentsList(), this::keyword);
-    String typeParameters = typeParameters(s.isPresentGenericsAnnotation(), s
-        .isPresentGenericsAnnotation() ? s.getGenericsAnnotation() : null);
-    return node("ClassDef", s.getName(), bases, keywords, list(statements(body)), decorators(s
-        .getPyDecoratorList()), typeParameters);
+    // the bases and keywords as in a call: Call(function, bases, keywords)
+    List<String> bases = new ArrayList<>();
+    List<String> keywords = new ArrayList<>();
+    if (s.isPresentArguments()) {
+      arguments(s.getArguments(), bases, keywords);
+    }
+    String typeParameters = typeParameters(s.isPresentTypeParameters(), s.isPresentTypeParameters()
+        ? s.getTypeParameters() : null);
+    return node("ClassDef", s.getName(), list(bases), list(keywords), list(statements(body)),
+        decorators(s.getPyDecoratorList()), typeParameters);
   }
   
   // ---- parameters, targets, annotations ----
@@ -319,7 +318,7 @@ public class PythonAstDump {
     for (ASTFunctionParameter parameter : parameters) {
       switch (parameter) {
         case ASTSimpleFunctionParameter p -> {
-          String dumped = parameter(p.getName(), p.isPresentTypeAnnotation() ? p.getTypeAnnotation()
+          String dumped = parameter(p.getName(), p.isPresentAnnotation() ? p.getAnnotation()
               : null);
           (afterStar ? keywordOnly : positional).add(dumped);
           if (afterStar) {
@@ -327,18 +326,17 @@ public class PythonAstDump {
           }
         }
         case ASTOptionalFunctionParameter p -> {
-          String dumped = parameter(p.getName(), p.isPresentTypeAnnotation() ? p.getTypeAnnotation()
+          String dumped = parameter(p.getName(), p.isPresentAnnotation() ? p.getAnnotation()
               : null);
           (afterStar ? keywordOnly : positional).add(dumped);
           (afterStar ? keywordDefaults : defaults).add(expression(p.getExpression()));
         }
         case ASTVarArgFunctionParameter p -> {
-          varArg = parameter(p.getName(), p.isPresentTypeAnnotation() ? p.getTypeAnnotation()
-              : null);
+          varArg = parameter(p.getName(), p.isPresentAnnotation() ? p.getAnnotation() : null);
           afterStar = true;
         }
-        case ASTKWArgFunctionParameter p -> kwArg = parameter(p.getName(), p
-            .isPresentTypeAnnotation() ? p.getTypeAnnotation() : null);
+        case ASTKWArgFunctionParameter p -> kwArg = parameter(p.getName(), p.isPresentAnnotation()
+            ? p.getAnnotation() : null);
         case ASTStarFunctionParameter p -> afterStar = true;
         case ASTSlashFunctionParameter p -> {
           positionalOnly.addAll(positional);
@@ -351,84 +349,28 @@ public class PythonAstDump {
         list(keywordDefaults), kwArg, list(defaults));
   }
   
-  protected String parameter(String name, ASTTypeAnnotation annotation) {
-    return node("arg", name, annotation == null ? NONE : annotation(annotation));
+  protected String parameter(String name, ASTExpression annotation) {
+    return node("arg", name, annotation == null ? NONE : expression(annotation));
   }
   
   protected String expressionList(ASTExpressionList expressions) {
     return expressions(expressions.getExpressionList(), expressions.isPresentTrailingComma());
   }
   
-  protected String annotation(ASTTypeAnnotation annotation) {
-    return switch (annotation) {
-      case ASTQualifiedTypeAnnotation a -> qualifiedName(a.getType());
-      case ASTStringTypeAnnotation a -> literal(a.getStringLiteralPython());
-      case ASTEllipsisTypeAnnotation a -> "Ellipsis";
-      case ASTNoneTypeAnnotation a -> "None";
-      case ASTStarredTypeAnnotation a -> node("Starred", annotation(a.getTypeAnnotation()));
-      case ASTAlternativeTypeAnnotation a -> node("BinOp", annotation(a.getLhs()), "BitOr",
-          annotation(a.getRhs()));
-      case ASTTupleTypeAnnotation a -> {
-        List<String> elements = a.getTypeAnnotationList().stream().map(this::annotation).toList();
-        yield tupleOrSingle(elements, a.isPresentTrailingComma());
-      }
-      case ASTCommaTypeAnnotation a -> node("Tuple", list(commaAnnotations(a)));
-      case ASTListTypeAnnotation a -> node("List", a.isPresentTypeAnnotation() ? list(
-          commaAnnotations(a.getTypeAnnotation())) : "[]");
-      case ASTCallTypeAnnotation a -> call(annotation(a.getTypeAnnotation()), a.getArguments());
-      case ASTParameterizedGenericTypeAnnotation a -> {
-        String index = expressions(a.getExpressionList(), a.isPresentTrailingComma());
-        yield node("Subscript", annotation(a.getTypeAnnotation()), index);
-      }
-      case ASTGenericTypeAnnotation a -> {
-        ASTGenericsAnnotation generics = a.getGenericsAnnotation();
-        if (!generics.isPresentGenerics()) {
-          yield unknown(a);
-        }
-        List<String> elements = generics.getGenerics().getGenericList().stream().map(g -> g
-            .isPresentTypeAnnotation() ? unknown(g) : annotation(g.getType())).toList();
-        yield node("Subscript", annotation(a.getTypeAnnotation()), tupleOrSingle(elements, generics
-            .isPresentTrailingComma()));
-      }
-      default -> unknown(annotation);
+  protected String typeParameters(boolean present, ASTTypeParameters parameters) {
+    return present ? list(parameters.getTypeParameterList(), this::typeParameter) : "[]";
+  }
+  
+  protected String typeParameter(ASTTypeParameter parameter) {
+    return switch (parameter) {
+      case ASTTypeVariable p -> node("TypeVar", p.getName(), p.isPresentBound() ? expression(p
+          .getBound()) : NONE, p.isPresentDefaultValue() ? expression(p.getDefaultValue()) : NONE);
+      case ASTTypeVariableTuple p -> node("TypeVarTuple", p.getName(), p.isPresentDefaultValue()
+          ? expression(p.getDefaultValue()) : NONE);
+      case ASTParameterSpecification p -> node("ParamSpec", p.getName(), p.isPresentDefaultValue()
+          ? expression(p.getDefaultValue()) : NONE);
+      default -> unknown(parameter);
     };
-  }
-  
-  protected List<String> commaAnnotations(ASTTypeAnnotation annotation) {
-    List<String> result = new ArrayList<>();
-    ASTTypeAnnotation rest = annotation;
-    while (rest instanceof ASTCommaTypeAnnotation comma) {
-      result.add(annotation(comma.getLhs()));
-      rest = comma.getRhs();
-    }
-    result.add(annotation(rest));
-    return result;
-  }
-  
-  protected String typeParameters(boolean present, ASTGenericsAnnotation generics) {
-    if (!present || !generics.isPresentGenerics()) {
-      return "[]";
-    }
-    return list(generics.getGenerics().getGenericList(), this::typeParameter);
-  }
-  
-  protected String typeParameter(ASTGeneric generic) {
-    if (generic.getType() instanceof ASTQualifiedTypeAnnotation type) {
-      String bound = generic.isPresentTypeAnnotation() ? annotation(generic.getTypeAnnotation())
-          : NONE;
-      return node("TypeVar", type.getType().joined(), bound, NONE);
-    }
-    if (generic.getType() instanceof ASTStarredTypeAnnotation starred) {
-      if (starred.getTypeAnnotation() instanceof ASTQualifiedTypeAnnotation type) {
-        return node("TypeVarTuple", type.getType().joined(), NONE);
-      }
-      // "**P" is read as two stars
-      if (starred.getTypeAnnotation() instanceof ASTStarredTypeAnnotation inner && inner
-          .getTypeAnnotation() instanceof ASTQualifiedTypeAnnotation type) {
-        return node("ParamSpec", type.getType().joined(), NONE);
-      }
-    }
-    return unknown(generic);
   }
   
   // ---- expressions ----
@@ -583,7 +525,13 @@ public class PythonAstDump {
   protected String call(String function, ASTNode arguments) {
     List<String> positional = new ArrayList<>();
     List<String> keywords = new ArrayList<>();
-    for (ASTArgument argument : ((ASTArguments) arguments).getArgumentList()) {
+    arguments((ASTArguments) arguments, positional, keywords);
+    return node("Call", function, list(positional), list(keywords));
+  }
+  
+  /** Adds the positional arguments and the keywords, as CPython splits them. */
+  protected void arguments(ASTArguments arguments, List<String> positional, List<String> keywords) {
+    for (ASTArgument argument : arguments.getArgumentList()) {
       switch (argument) {
         case ASTNamedArgument a -> keywords.add(keyword(a));
         case ASTSpreadMappingExpression a -> keywords.add(node("keyword", NONE, expression(a
@@ -594,7 +542,6 @@ public class PythonAstDump {
         default -> positional.add(unknown(argument));
       }
     }
-    return node("Call", function, list(positional), list(keywords));
   }
   
   /** The "for" parts of a comprehension. */

@@ -100,7 +100,7 @@ grammar Python extends  PythonBasis {
 
   // also without a value: x: int
   AnnotatedAssignmentStatement implements Statement,ClassStatement =
-      target:Expression ":" TypeAnnotation ("=" value:ExpressionList)? STATEMENT_END;
+      target:Expression ":" annotation:Expression ("=" value:ExpressionList)? STATEMENT_END;
 
   GlobalVariableDeclaration implements Statement,ClassStatement = "global" names:(Name || ",")+ STATEMENT_END;
   NonLocalVariableDeclaration implements Statement,ClassStatement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
@@ -108,7 +108,7 @@ grammar Python extends  PythonBasis {
   //function declaration statement and function argument definitions
   interface FunctionDeclaration extends Function = Name ;
 
-  SimpleFunctionDeclaration implements FunctionDeclaration, Statement = PyDecorator* async:"async"? "def" Name GenericsAnnotation? "(" FunctionParameters ")" ("->" returnType:TypeAnnotation)? ":"
+  SimpleFunctionDeclaration implements FunctionDeclaration, Statement = PyDecorator* async:"async"? "def" Name TypeParameters? "(" FunctionParameters ")" ("->" returnType:Expression)? ":"
                                                         StatementBlock ;
 
   //Behaviour statements
@@ -118,7 +118,7 @@ grammar Python extends  PythonBasis {
   RaiseStatement implements Statement,ClassStatement = "raise" (Expression ("from" cause:Expression)?)? STATEMENT_END;
 
   //Typing related statements
-  symbol TypeRuleStatement implements Statement,ClassStatement = key("type") Name GenericsAnnotation? "=" Expression STATEMENT_END;
+  symbol TypeRuleStatement implements Statement,ClassStatement = key("type") Name TypeParameters? "=" Expression STATEMENT_END;
   ExpressionStatement implements Statement,ClassStatement = ExpressionList STATEMENT_END;
 
   //Match statement
@@ -150,16 +150,17 @@ grammar Python extends  PythonBasis {
   interface scope symbol PythonClass = Name ;
 
   // class declaration statement
-  ClassDeclaration implements PythonClass, Statement, ClassStatement = PyDecorator* "class" Name GenericsAnnotation?
- ( "(" ((superClasses:PyQualifiedName TypeAnnotation? | arguments:NamedArgument) ","?)* ")" )? ":" ClassStatementBlock ;
+  ClassDeclaration implements PythonClass, Statement, ClassStatement = PyDecorator* "class" Name TypeParameters?
+      // bases and keywords like the arguments of a call: class C(A, *bases, metaclass=M, **k)
+      Arguments? ":" ClassStatementBlock ;
 
   interface ClassStatement;
 
   ClassStatementBlock = (BLOCK_START ClassStatementBlockBody BLOCK_END)|ClassStatement;
   ClassStatementBlockBody = ClassStatement+;
 
-  ClassFunctionDeclaration implements FunctionDeclaration, ClassStatement = PyDecorator* async:"async"? "def" Name GenericsAnnotation?
- "(" ClassFunctionParameters ")" ("->" returnType:TypeAnnotation)? ":" StatementBlock;
+  ClassFunctionDeclaration implements FunctionDeclaration, ClassStatement = PyDecorator* async:"async"? "def" Name TypeParameters?
+ "(" ClassFunctionParameters ")" ("->" returnType:Expression)? ":" StatementBlock;
 
   ClassFunctionParameters = (FunctionParameter || ",")* trailingComma:","?;
 

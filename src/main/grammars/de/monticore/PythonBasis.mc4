@@ -240,29 +240,15 @@ grammar PythonBasis extends MultilineString,
 
   GeneratorFilter = "if" condition:Expression;
 
-  /*====================================== Type Annotations ======================================*/
+  /*====================================== Type parameters ======================================*/
 
-  interface TypeAnnotation;
-  GenericTypeAnnotation     implements TypeAnnotation <100> = TypeAnnotation GenericsAnnotation;
-  StringTypeAnnotation      implements TypeAnnotation <100> = StringLiteralPython;
-  TupleTypeAnnotation       implements TypeAnnotation <100> = "(" (TypeAnnotation || ",")+ trailingComma:","? ")";
-  QualifiedTypeAnnotation   implements TypeAnnotation <200> = type:PyQualifiedName;
-  AlternativeTypeAnnotation implements TypeAnnotation <100> = <rightassoc> lhs:TypeAnnotation "|" rhs:TypeAnnotation;
-  CommaTypeAnnotation       implements TypeAnnotation <60> = <rightassoc> lhs:TypeAnnotation "," rhs:TypeAnnotation trailingComma:","?;
-  ListTypeAnnotation        implements TypeAnnotation <100> = "[" TypeAnnotation? "]";
-  EllipsisTypeAnnotation    implements TypeAnnotation <100> = "...";
-  NoneTypeAnnotation        implements TypeAnnotation <100> = "None";
-  // PEP 646: unpacked TypeVarTuple, e.g. def f(*args: *Ts) or class C[*Ts]
-  StarredTypeAnnotation     implements TypeAnnotation <100> = "*" TypeAnnotation;
-  // call used as an annotation, e.g. def f(x: make_type()) or def g() -> type(None)
-  CallTypeAnnotation        implements TypeAnnotation <100> = TypeAnnotation Arguments;
-  ParameterizedGenericTypeAnnotation implements TypeAnnotation <40> = TypeAnnotation "[" (Expression ||",")* trailingComma:","? "]";
-
-  /*====================================== Generics ======================================*/
-
-  GenericsAnnotation = "[" Generics? trailingComma:","? "]";
-  Generics = (Generic || ",")+ ;
-  Generic = type:TypeAnnotation (":" TypeAnnotation)?;
+  // PEP 695 and PEP 696: def f[T: int = str, *Ts, **P](), class C[T](), type X[T] = ...
+  // Annotations are expressions, as in CPython: def f(x: a if b else c)
+  TypeParameters = "[" (TypeParameter || ",")+ trailingComma:","? "]";
+  interface TypeParameter;
+  TypeVariable implements TypeParameter = Name (":" bound:Expression)? ("=" defaultValue:Expression)?;
+  TypeVariableTuple implements TypeParameter = "*" Name ("=" defaultValue:Expression)?;
+  ParameterSpecification implements TypeParameter = "**" Name ("=" defaultValue:Expression)?;
 
   /*====================================== Variables ======================================*/
 
@@ -277,10 +263,10 @@ grammar PythonBasis extends MultilineString,
 
   FunctionParameters = (FunctionParameter  || ",")* trailingComma:","?;
   interface FunctionParameter;
-  SimpleFunctionParameter   implements FunctionParameter, Variable <100> = Name  (":" TypeAnnotation)?;
-  OptionalFunctionParameter implements FunctionParameter, Variable <100> = Name  (":" TypeAnnotation)? "=" Expression ;
-  VarArgFunctionParameter   implements FunctionParameter, Variable <100> = "*" Name  (":" TypeAnnotation)?;
-  KWArgFunctionParameter    implements FunctionParameter, Variable <100> = "**" Name   (":" TypeAnnotation)?;
+  SimpleFunctionParameter   implements FunctionParameter, Variable <100> = Name  (":" annotation:Expression)?;
+  OptionalFunctionParameter implements FunctionParameter, Variable <100> = Name  (":" annotation:Expression)? "=" Expression ;
+  VarArgFunctionParameter   implements FunctionParameter, Variable <100> = "*" Name  (":" annotation:Expression)?;
+  KWArgFunctionParameter    implements FunctionParameter, Variable <100> = "**" Name   (":" annotation:Expression)?;
   StarFunctionParameter     implements FunctionParameter <100> = "*";
   SlashFunctionParameter    implements FunctionParameter <100> = "/";
   @Override
