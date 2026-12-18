@@ -1,11 +1,11 @@
 /* (c) https://github.com/MontiCore/monticore */
 package de.monticore.python._symboltable;
 
-import de.monticore.pythonbasis._ast.ASTAssignmentExpression;
+import de.monticore.pythonbasis._ast.ASTExpressionList;
 import de.monticore.pythonbasis._ast.ASTFieldAccessExpression;
 import de.monticore.expressions.expressionsbasis._ast.ASTExpression;
 import de.monticore.python._ast.*;
-import de.monticore.symbols.basicsymbols._symboltable.VariableSymbol;
+import de.monticore.pythonbasis._symboltable.PythonBasisScopesGenitor;
 import de.monticore.symbols.oosymbols._symboltable.FieldSymbol;
 import de.monticore.symboltable.ISymbol;
 import de.se_rwth.commons.SourcePosition;
@@ -41,30 +41,42 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
   }
   
   @Override
-  public void visit(de.monticore.python._ast.ASTVariableDeclaration node) {
-    if (getCurrentScope().isPresent()) {
-      IPythonScope scope = getCurrentScope().get();
-      // resolveVariableMany: the name may already be bound twice (e.g. the same loop variable in
-      // two comprehensions), and the single resolve throws then. Reuse the first symbol.
-      List<VariableSymbol> variableSymbols = scope.resolveVariableMany(node.getName());
-      if (!variableSymbols.isEmpty()) {
-        node.setSymbol(variableSymbols.getFirst());
-        node.setEnclosingScope(variableSymbols.getFirst().getEnclosingScope());
-        initVariableHP1(node.getSymbol());
-      }
-      else {
-        super.visit(node);
-      }
-    }
-    else {
-      Log.warn("0xA5021x71517 Symbol cannot be added to current scope, since no scope exists.");
-    }
+  public void visit(ASTAssignmentStatement node) {
+    super.visit(node);
+    getCurrentScope().ifPresent(scope -> node.getTargetList().forEach(
+        target -> PythonBasisScopesGenitor.addTargetSymbols(target, scope)));
+  }
+  
+  // x += 1 binds x as well: it makes x local in a function
+  @Override
+  public void visit(ASTAugmentedAssignmentStatement node) {
+    super.visit(node);
+    getCurrentScope().ifPresent(scope -> PythonBasisScopesGenitor.addTargetSymbols(node.getTarget(),
+        scope));
   }
   
   @Override
-  public void endVisit(ASTVariableDeclaration node) {
-    super.endVisit(node);
-    this.checkNameIsKeyword(node.getSymbol());
+  public void visit(ASTAnnotatedAssignmentStatement node) {
+    super.visit(node);
+    getCurrentScope().ifPresent(scope -> PythonBasisScopesGenitor.addTargetSymbols(node.getTarget(),
+        scope));
+  }
+  
+  // the variables of the targets belong to the scope of the for statement, like the former ForVariable
+  @Override
+  public void visit(ASTForStatement node) {
+    super.visit(node);
+    getCurrentScope().ifPresent(scope -> PythonBasisScopesGenitor.addTargetSymbols(node.getTarget(),
+        scope));
+  }
+  
+  // the targets of with belong to its scope
+  @Override
+  public void visit(ASTWithStatement node) {
+    super.visit(node);
+    getCurrentScope().ifPresent(scope -> node.getWithStatementContentsList().stream().filter(
+        ASTWithStatementContents::isPresentTarget).forEach(item -> PythonBasisScopesGenitor
+            .addTargetSymbols(item.getTarget(), scope)));
   }
   
   @Override
@@ -106,23 +118,32 @@ public class PythonScopesGenitor extends PythonScopesGenitorTOP {
             initStatements = List.of(initBlock.getStatement());
           }
           for (ASTStatement functionStatement : initStatements) {
-            if (functionStatement instanceof ASTExpressionStatement expressionStatement) {
-              for (ASTExpression expr : expressionStatement.getExpressionList()) {
-                if (expr instanceof ASTAssignmentExpression assignmentExpression) {
-                  if (assignmentExpression
-                      .getLeft() instanceof ASTFieldAccessExpression fieldAccessExpression) {
-                    String name = fieldAccessExpression.getName();
-                    FieldSymbol symbol = new FieldSymbol(name);
-                    this.checkNameIsKeyword(symbol, assignmentExpression.get_SourcePositionStart());
-                    node.getSpannedScope().add(symbol);
-                  }
-                }
+            for (ASTExpression target : assignedTargets(functionStatement)) {
+              if (target instanceof ASTFieldAccessExpression fieldAccessExpression) {
+                String name = fieldAccessExpression.getName();
+                FieldSymbol symbol = new FieldSymbol(name);
+                this.checkNameIsKeyword(symbol, target.get_SourcePositionStart());
+                node.getSpannedScope().add(symbol);
               }
             }
           }
         }
       }
     }
+  }
+  
+  /**
+   * The targets of an assignment, with the elements of a tuple without parentheses (self.a, self.b
+   * = c).
+   */
+  protected List<ASTExpression> assignedTargets(ASTStatement statement) {
+    return switch (statement) {
+      case ASTAssignmentStatement s -> s.getTargetList().stream().map(
+          ASTExpressionList::getExpressionList).flatMap(List::stream).toList();
+      case ASTAugmentedAssignmentStatement s -> List.of(s.getTarget());
+      case ASTAnnotatedAssignmentStatement s -> List.of(s.getTarget());
+      default -> List.of();
+    };
   }
   
   @Override

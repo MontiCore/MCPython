@@ -55,8 +55,8 @@ This Coco detects whether functions are defined more than once in a Python file.
 If duplicate function names are found, it returns an error. Function overloading is not supported in this project, as explained in the Evaluation Section.
 
 #### 3. PythonExpressionCoco
-This Coco checks all expressions that stand alone on a line to determine whether they are call or assignment expressions.  
-If the expression is neither, it returns a warning for having no effect. If an invalid assignment is found (e.g., without a proper variable declaration), it returns an error.  
+This Coco checks all expressions that stand alone on a line to determine whether they are calls.  
+If an expression is not, it returns a warning for having no effect. If a literal other than a tuple or list is the target of an assignment (e.g., `1 = x`), it returns an error.  
 This prevents unnecessary statements with no purpose.
 
 #### 4. PythonFunctionArgumentSizeCoco

@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static de.monticore.runtime.junit.PrettyPrinterTester.testPrettyPrinter;
@@ -86,10 +87,23 @@ public class PrettyPrinterTest {
       assertFalse(printed.contains(",,"), printed);
       assertFalse(printed.contains(",)"), printed);
       assertTrue(printed.contains("x=1 "), printed);
-      assertTrue(printed.contains("a.y=1,"), printed);
-      // `b = 1,` is a MultiVariableDeclaration, which keeps the trailing comma as well
+      // the value of an assignment is a list of expressions, which keeps the trailing comma
+      assertTrue(withoutWhitespace(printed).contains("a.y=1,"), printed);
       assertTrue(withoutWhitespace(printed).contains("b=1,"), printed);
       assertTrue(printed.contains("z:int=1 "), printed);
+      return true;
+    });
+  }
+  
+  // the operator is an enum, which the generated printer cannot print
+  @Test
+  public void testPrettyPrintAugmentedAssignment() {
+    List<String> operators = List.of("+=", "-=", "*=", "@=", "/=", "//=", "%=", "**=", ">>=", "<<=",
+        "&=", "^=", "|=");
+    String source = operators.stream().map(o -> "x " + o + " 1\n").collect(Collectors.joining());
+    assertPrettyPrint(source, printed -> {
+      operators.forEach(o -> assertTrue(withoutWhitespace(printed).contains("x" + o + "1"),
+          printed));
       return true;
     });
   }

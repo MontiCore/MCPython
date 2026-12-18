@@ -3,6 +3,7 @@ package de.monticore.python._prettyprint;
 
 import de.monticore.prettyprint.CommentPrettyPrinter;
 import de.monticore.prettyprint.IndentPrinter;
+import de.monticore.python._ast.ASTAugmentedAssignmentStatement;
 import de.monticore.python._ast.ASTImportStatement;
 
 public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
@@ -57,6 +58,35 @@ public class PythonPrettyPrinter extends PythonPrettyPrinterTOP {
       CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
     
+  }
+  
+  /** The operator is an enum production, which the generated printer does not support. */
+  @Override
+  public void handle(ASTAugmentedAssignmentStatement node) {
+    if (this.isPrintComments()) {
+      CommentPrettyPrinter.printPreComments(node, getPrinter());
+    }
+    node.getTarget().accept(getTraverser());
+    getPrinter().print(switch (node.getOperator()) {
+      case PLUSEQUALS -> "+=";
+      case MINUSEQUALS -> "-=";
+      case STAREQUALS -> "*=";
+      case ATEQUALS -> "@=";
+      case SLASHEQUALS -> "/=";
+      case SLASHSLASHEQUALS -> "//=";
+      case PERCENTEQUALS -> "%=";
+      case STARSTAREQUALS -> "**=";
+      case GTGTEQUALS -> ">>=";
+      case LTLTEQUALS -> "<<=";
+      case AND_EQUALS -> "&=";
+      case ROOFEQUALS -> "^=";
+      case PIPEEQUALS -> "|=";
+    });
+    node.getValue().accept(getTraverser());
+    getPrinter().print(node.getSTATEMENT_END() + " ");
+    if (this.isPrintComments()) {
+      CommentPrettyPrinter.printPostComments(node, getPrinter());
+    }
   }
   
 }

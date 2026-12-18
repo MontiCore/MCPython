@@ -2,6 +2,8 @@
 package de.monticore.python;
 
 import de.monticore.python._ast.ASTPythonScript;
+import de.monticore.python._cocos.PythonASTAssignmentStatementCoCo;
+import de.monticore.python._cocos.PythonASTExpressionStatementCoCo;
 import de.monticore.python._cocos.PythonCoCoChecker;
 import de.monticore.python._cocos.PythonExpressionCoco;
 import de.monticore.python._cocos.PythonFunctionArgumentSizeCoco;
@@ -123,7 +125,9 @@ public class PythonCoCoCheckerTest {
     Log.clearFindings();
     ASTPythonScript ast = new PythonParser().parse_String(model).get();
     PythonCoCoChecker checker = new PythonCoCoChecker();
-    checker.addCoCo(new PythonExpressionCoco());
+    PythonExpressionCoco coco = new PythonExpressionCoco();
+    checker.addCoCo((PythonASTExpressionStatementCoCo) coco);
+    checker.addCoCo((PythonASTAssignmentStatementCoCo) coco);
     checker.checkAll(ast);
     return new ArrayList<>(Log.getFindings());
   }

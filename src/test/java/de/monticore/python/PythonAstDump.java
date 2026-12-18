@@ -97,23 +97,13 @@ public class PythonAstDump {
       case ASTExpressionStatement s -> expressionStatement(s);
       case ASTLiteralStatement s -> node("Expr", literal(s.getLiteral()));
       case ASTClassCommentStatement s -> node("Expr", literal(s.getMultiLineStringLiteral()));
-      case ASTLocalVariableDeclarationStatement s -> declaration(s.getVariableDeclaration());
-      case ASTClassAttributes s -> declaration(s.getVariableDeclaration());
-      case ASTMultiVariableDeclaration s -> {
-        String targets = names(s.getNameList(), s.isPresentNamesTrailingComma());
-        String value = expressions(s.getExpressionList(), s.isPresentTrailingComma());
-        yield node("Assign", list(List.of(targets)), value);
-      }
-      case ASTParenMultiVariableDeclaration s -> {
-        String targets = names(s.getNameList(), s.isPresentNamesTrailingComma());
-        String value = expressions(s.getExpressionList(), s.isPresentTrailingComma());
-        yield node("Assign", list(List.of(targets)), value);
-      }
-      case ASTTypeDeclarationStatement s -> {
-        String target = expression(s.getExpression());
-        yield node("AnnAssign", target, annotation(s.getTypeAnnotation()), NONE, simple(s
-            .getExpression()));
-      }
+      case ASTAssignmentStatement s -> node("Assign", list(s.getTargetList(), this::expressionList),
+          expressionList(s.getValue()));
+      case ASTAugmentedAssignmentStatement s -> node("AugAssign", expression(s.getTarget()),
+          augmentedOperator(s.getOperator()), expressionList(s.getValue()));
+      case ASTAnnotatedAssignmentStatement s -> node("AnnAssign", expression(s.getTarget()),
+          annotation(s.getTypeAnnotation()), s.isPresentValue() ? expressionList(s.getValue())
+              : NONE, simple(s.getTarget()));
       case ASTTypeRuleStatement s -> {
         String parameters = typeParameters(s.isPresentGenericsAnnotation(), s
             .isPresentGenericsAnnotation() ? s.getGenericsAnnotation() : null);
@@ -148,9 +138,9 @@ public class PythonAstDump {
       }
       case ASTForStatement s -> {
         String orElse = s.isPresentElseStatementPart() ? elseBlock(s.getElseStatementPart()) : "[]";
-        String iterable = expression(s.getForControl().getForIterable().getExpression());
-        yield node(s.isPresentAsync() ? "AsyncFor" : "For", target(s.getForControl().getForList()),
-            iterable, block(s.getStatementBlock()), orElse);
+        String iterable = expressionList(s.getIterable());
+        yield node(s.isPresentAsync() ? "AsyncFor" : "For", expressionList(s.getTarget()), iterable,
+            block(s.getStatementBlock()), orElse);
       }
       case ASTWithStatement s -> {
         String items = list(s.getWithStatementContentsList(), this::withItem);
@@ -189,8 +179,8 @@ public class PythonAstDump {
   }
   
   protected String withItem(ASTWithStatementContents item) {
-    return node("withitem", expression(item.getExpression()), item.isPresentTarget() ? name(item
-        .getTarget()) : NONE);
+    return node("withitem", expression(item.getExpression()), item.isPresentTarget() ? expression(
+        item.getTarget()) : NONE);
   }
   
   protected String decorators(List<ASTPyDecorator> decorators) {
@@ -203,70 +193,24 @@ public class PythonAstDump {
   }
   
   protected String expressionStatement(ASTExpressionStatement statement) {
-    List<ASTExpression> expressions = statement.getExpressionList();
-    if (expressions.size() == 1) {
-      if (expressions.getFirst() instanceof ASTAssignmentExpression assignment) {
-        return assignment(new ArrayList<>(), assignment);
-      }
-      if (expressions.getFirst() instanceof ASTAnnotatedAssignmentExpression a) {
-        String value = tupleOrSingle(List.of(expression(a.getRight())), a.isTrailingComma());
-        return node("AnnAssign", expression(a.getLeft()), annotation(a.getAnnotated()), value,
-            simple(a.getLeft()));
-      }
-    }
-    return node("Expr", expressions(expressions, false));
+    return node("Expr", expressionList(statement.getExpressionList()));
   }
   
-  protected String declaration(ASTVariableDeclaration declaration) {
-    String name = name(declaration.getName());
-    ASTExpression value = null;
-    if (declaration.isPresentVariableInit()) {
-      value = init(declaration.getVariableInit());
-    }
-    if (declaration.isPresentTypeAnnotation()) {
-      return node("AnnAssign", name, annotation(declaration.getTypeAnnotation()), value == null
-          ? NONE : expression(value), "1");
-    }
-    if (value instanceof ASTAssignmentExpression assignment) {
-      return assignment(new ArrayList<>(List.of(name)), assignment);
-    }
-    return node("Assign", list(List.of(name)), expression(value));
-  }
-  
-  /** a = b = c is one assignment with two targets. */
-  protected String assignment(List<String> targets, ASTAssignmentExpression assignment) {
-    ASTExpression right = assignment.getRight();
-    if (assignment.getOperator() != ASTConstantsPythonBasis.EQUALS) {
-      if (!targets.isEmpty()) {
-        return unknown(assignment);
-      }
-      String value = tupleOrSingle(List.of(expression(right)), assignment.isTrailingComma());
-      return node("AugAssign", expression(assignment.getLeft()), augmentedOperator(assignment
-          .getOperator()), value);
-    }
-    targets.add(expression(assignment.getLeft()));
-    if (right instanceof ASTAssignmentExpression next) {
-      return assignment(targets, next);
-    }
-    String value = tupleOrSingle(List.of(expression(right)), assignment.isTrailingComma());
-    return node("Assign", list(targets), value);
-  }
-  
-  protected String augmentedOperator(int operator) {
+  protected String augmentedOperator(ASTAugmentedOperator operator) {
     return switch (operator) {
-      case ASTConstantsPythonBasis.PLUSEQUALS -> "Add";
-      case ASTConstantsPythonBasis.MINUSEQUALS -> "Sub";
-      case ASTConstantsPythonBasis.STAREQUALS -> "Mult";
-      case ASTConstantsPythonBasis.ATEQUALS -> "MatMult";
-      case ASTConstantsPythonBasis.SLASHEQUALS -> "Div";
-      case ASTConstantsPythonBasis.SLASHSLASHEQUALS -> "FloorDiv";
-      case ASTConstantsPythonBasis.PERCENTEQUALS -> "Mod";
-      case ASTConstantsPythonBasis.STARSTAREQUALS -> "Pow";
-      case ASTConstantsPythonBasis.LTLTEQUALS -> "LShift";
-      case ASTConstantsPythonBasis.GTGTEQUALS -> "RShift";
-      case ASTConstantsPythonBasis.AND_EQUALS -> "BitAnd";
-      case ASTConstantsPythonBasis.PIPEEQUALS -> "BitOr";
-      case ASTConstantsPythonBasis.ROOFEQUALS -> "BitXor";
+      case PLUSEQUALS -> "Add";
+      case MINUSEQUALS -> "Sub";
+      case STAREQUALS -> "Mult";
+      case ATEQUALS -> "MatMult";
+      case SLASHEQUALS -> "Div";
+      case SLASHSLASHEQUALS -> "FloorDiv";
+      case PERCENTEQUALS -> "Mod";
+      case STARSTAREQUALS -> "Pow";
+      case LTLTEQUALS -> "LShift";
+      case GTGTEQUALS -> "RShift";
+      case AND_EQUALS -> "BitAnd";
+      case PIPEEQUALS -> "BitOr";
+      case ROOFEQUALS -> "BitXor";
       default -> "?Operator";
     };
   }
@@ -411,22 +355,8 @@ public class PythonAstDump {
     return node("arg", name, annotation == null ? NONE : annotation(annotation));
   }
   
-  protected String target(ASTForList targets) {
-    List<String> elements = targets.getForDecompositionList().stream().map(this::target).toList();
-    return tupleOrSingle(elements, targets.isPresentTrailingComma());
-  }
-  
-  protected String target(ASTForDecomposition target) {
-    return switch (target) {
-      case ASTForVariable t -> name(t.getName());
-      case ASTForPyQualifiedName t -> qualifiedName(t.getPyQualifiedName());
-      case ASTForStarredVariable t -> node("Starred", target(t.getForDecomposition()));
-      case ASTForDecompositionParenthesis t -> t.isPresentForList() ? target(t.getForList())
-          : "Tuple([])";
-      case ASTForDecompositionBrackets t -> node("List", t.isPresentForList() ? list(t.getForList()
-          .getForDecompositionList(), this::target) : "[]");
-      default -> unknown(target);
-    };
+  protected String expressionList(ASTExpressionList expressions) {
+    return expressions(expressions.getExpressionList(), expressions.isPresentTrailingComma());
   }
   
   protected String annotation(ASTTypeAnnotation annotation) {
@@ -670,8 +600,8 @@ public class PythonAstDump {
   /** The "for" parts of a comprehension. */
   protected String comprehension(List<ASTComprehensionFor> parts) {
     return list(parts, part -> {
-      String target = target(part.getForControl().getForList());
-      String iterable = expression(part.getForControl().getForIterable().getExpression());
+      String target = expressionList(part.getTarget());
+      String iterable = expression(part.getIterable());
       String conditions = list(part.getGeneratorFilterList(), f -> expression(f.getCondition()));
       return node("comprehension", target, iterable, conditions, part.isAsync() ? "1" : "0");
     });

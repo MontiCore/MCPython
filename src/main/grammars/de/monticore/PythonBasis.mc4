@@ -130,7 +130,7 @@ grammar PythonBasis extends MultilineString,
    * The operators of Python, a higher priority binds tighter:
    * https://docs.python.org/3/reference/expressions.html#operator-precedence
    *
-   *    5  assignments, := (below all operators)
+   *    5  := (below all operators)
    *   15  *a
    *   20  lambda
    *   30  a if b else c         right associative
@@ -189,8 +189,10 @@ grammar PythonBasis extends MultilineString,
   // a < b < c is Comparison(Comparison(a, b), c), and (a < b) < c has a BracketExpression on the left.
   // The "not" belongs to "not in" and "is not". The grammar also accepts it with the other operators (a not < b).
   enum ComparisonOperator = "<" | "<=" | ">" | ">=" | "==" | "!=" | "is" | "in";
+  // Not directly in the target of a for, so that "in" ends the target: for x in y in z is for x in (y in z).
+  // A comparison is no valid target anyway, and inside brackets it is allowed again: for a[b in c] in d
   ComparisonExpression implements Expression <70>, InfixExpression =
-      left:Expression notIn:["not"]? operator:ComparisonOperator isNot:["not"]? right:Expression;
+      left:Expression {!isForTarget()}? notIn:["not"]? operator:ComparisonOperator isNot:["not"]? right:Expression;
   astrule ComparisonExpression = method public boolean isNegated() {
     return isNotIn() || isIsNot();
   };
@@ -213,21 +215,6 @@ grammar PythonBasis extends MultilineString,
   // Walrus operator
   PyAssignmentExpression implements Expression <5> = variable:Name operator:":=" right:Expression;
 
-  //Assignment expressions
-  AnnotatedAssignmentExpression implements Expression <5> = <rightassoc>
-      left:Expression
-      ":" annotated: TypeAnnotation
-      "=" right:Expression trailingComma:[","]?;
-  AssignmentExpression implements Expression <5> = <rightassoc>
-      left:Expression
-      operator: [ "=" | "+=" | "-=" | "*=" | "/=" | "&=" | "|="
-                | "^=" | ">>=" | "<<=" | "%=" | "**=" | "@=" | "//="]
-      right:Expression trailingComma:[","]?;
-
-  UnpackingAssignmentExpression implements Expression <5> = <rightassoc>
-    "(" left:Expression ("," left:Expression)* trailingComma:","? ")" "="
-    right: Expression;
-
   // slice_item
   interface IndexExpressionInner;
 
@@ -242,18 +229,14 @@ grammar PythonBasis extends MultilineString,
   SetComprehensionExpression implements Expression = "{" Expression ComprehensionFor+ "}";
   GeneratorExpression implements Expression = "(" Expression ComprehensionFor+ ")";
 
-  ComprehensionFor = async:["async"]? "for" ForControl GeneratorFilter*;
+  // the iterable is a disjunction in CPython: [x for x in a, b] is invalid, [x for x in (a, b)] is not
+  ComprehensionFor = async:["async"]? "for" target:ExpressionList "in" iterable:Expression GeneratorFilter*;
 
-  ForControl = ForList "in" ForIterable;
-
-  interface ForDecomposition;
-  ForList = (ForDecomposition || ",")+ trailingComma:","?;
-  ForVariable implements Variable, ForDecomposition = Name;
-  ForDecompositionParenthesis implements ForDecomposition = "(" ForList? ")";
-  ForDecompositionBrackets implements ForDecomposition = "[" ForList? "]";
-  ForStarredVariable  implements ForDecomposition = "*" ForDecomposition ;
-  ForPyQualifiedName implements ForDecomposition = PyQualifiedName;
-  ForIterable = Expression;
+  // star_expressions of CPython: expressions separated by commas, a tuple without parentheses if there is a comma
+  ExpressionList = (Expression || ",")+ trailingComma:","?;
+  astrule ExpressionList = method public boolean isTuple() {
+    return getExpressionList().size() > 1 || isPresentTrailingComma();
+  };
 
   GeneratorFilter = "if" condition:Expression;
 
@@ -310,4 +293,29 @@ grammar PythonBasis extends MultilineString,
   NormalArgument implements Argument <10> = Expression;
   NamedArgument implements Argument <20> = paramName:Name "=" Expression;
   GeneratorArgument implements Argument <10> = Expression ComprehensionFor+;
+
+  concept antlr {
+    parserjava {
+      /**
+       * Whether the expression being parsed is directly the target of a for statement or comprehension, not nested in
+       * another production such as an index or a call. Compares class names, because the parser of each sub grammar
+       * has context classes of its own.
+       */
+      public boolean isForTarget() {
+        org.antlr.v4.runtime.RuleContext context = _ctx;
+        while (context != null && context.getClass().getSimpleName().equals("ExpressionContext")) {
+          context = context.parent;
+        }
+        if (context == null || !context.getClass().getSimpleName().equals("ExpressionListContext")
+            || context.parent == null) {
+          return false;
+        }
+        org.antlr.v4.runtime.ParserRuleContext parent = (org.antlr.v4.runtime.ParserRuleContext) context.parent;
+        String name = parent.getClass().getSimpleName();
+        // the target is the first list, the iterable of a for statement is a second one
+        return (name.equals("ForStatementContext") || name.equals("ComprehensionForContext"))
+            && parent.getRuleContext((Class<org.antlr.v4.runtime.ParserRuleContext>) context.getClass(), 0) == context;
+      }
+    }
+  }
 }

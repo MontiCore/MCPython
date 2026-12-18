@@ -45,7 +45,7 @@ grammar Python extends  PythonBasis {
   AssertStatement implements Statement,ClassStatement = "assert" condition:Expression ("," errorMessage:Expression)? STATEMENT_END;
 
   //for statement
-  scope ForStatement implements Statement,ClassStatement = async:"async"? "for" ForControl ":" StatementBlock
+  scope ForStatement implements Statement,ClassStatement = async:"async"? "for" target:ExpressionList "in" iterable:ExpressionList ":" StatementBlock
                                             ElseStatementPart? ;
 
   //while statement
@@ -82,26 +82,28 @@ grammar Python extends  PythonBasis {
   StarredParenthesisedExpressionListing implements  ExceptPattern <20> = "*""(" (Expression || ",")+ ")" ("as" Alias)?;
 
   //With open file statement
-  scope WithStatement implements Statement,ClassStatement = async:"async"? "with" (WithStatementContents || ",")+ ":"
-                                            StatementBlock ;
+  // with (a, b): is two items, as in CPython: the parenthesized items come first. with (a, b) as c: is one item.
+  scope WithStatement implements Statement,ClassStatement = async:"async"? "with"
+      ( paren:"(" (WithStatementContents || ",")+ trailingComma:","? ")" | (WithStatementContents || ",")+ )
+      ":" StatementBlock ;
 
-  WithStatementContents = Expression ("as" target:Name)? ; // target has slicing/etc
+  // the target is an expression like that of an assignment: with a as (b, c.d):
+  WithStatementContents = Expression ("as" target:Expression)? ;
 
-  //Variable related statements and definitions
-  LocalVariableDeclarationStatement implements Statement = VariableDeclaration STATEMENT_END;
+  // Assignments, as in CPython: the targets are expressions (a, b[0], c.d = e), a CoCo has to check them.
+  // x = y = 1 is one assignment with two targets.
+  AssignmentStatement implements Statement,ClassStatement = (target:ExpressionList "=")+ value:ExpressionList STATEMENT_END;
 
-  VariableDeclaration implements Variable = Name (
-    ((":" TypeAnnotation)? "=" VariableInit)
-    |
-    (":" TypeAnnotation)
-  );
+  enum AugmentedOperator = "+=" | "-=" | "*=" | "@=" | "/=" | "//=" | "%=" | "**=" | ">>=" | "<<=" | "&=" | "^=" | "|=";
+  AugmentedAssignmentStatement implements Statement,ClassStatement =
+      target:Expression operator:AugmentedOperator value:ExpressionList STATEMENT_END;
+
+  // also without a value: x: int
+  AnnotatedAssignmentStatement implements Statement,ClassStatement =
+      target:Expression ":" TypeAnnotation ("=" value:ExpressionList)? STATEMENT_END;
 
   GlobalVariableDeclaration implements Statement,ClassStatement = "global" names:(Name || ",")+ STATEMENT_END;
   NonLocalVariableDeclaration implements Statement,ClassStatement = "nonlocal" names:(Name || ",")+ STATEMENT_END;
-  MultiVariableDeclaration implements Statement,ClassStatement = (Name || ",")+ namesTrailingComma:","? "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
-  ParenMultiVariableDeclaration implements Statement,ClassStatement = "(" (Name || ",")+ namesTrailingComma:","? ")" "=" (Expression || "," )+ trailingComma:","? STATEMENT_END;
-
-
 
   //function declaration statement and function argument definitions
   interface FunctionDeclaration extends Function = Name ;
@@ -116,9 +118,8 @@ grammar Python extends  PythonBasis {
   RaiseStatement implements Statement,ClassStatement = "raise" (Expression ("from" cause:Expression)?)? STATEMENT_END;
 
   //Typing related statements
-  TypeDeclarationStatement implements Statement = Expression ":" TypeAnnotation STATEMENT_END;
   symbol TypeRuleStatement implements Statement,ClassStatement = key("type") Name GenericsAnnotation? "=" Expression STATEMENT_END;
-  ExpressionStatement implements Statement,ClassStatement = Expression ("," Expression)* STATEMENT_END;
+  ExpressionStatement implements Statement,ClassStatement = ExpressionList STATEMENT_END;
 
   //Match statement
   MatchStatement implements Statement,ClassStatement = key("match") Expression ":" MatchBlock;
@@ -161,8 +162,6 @@ grammar Python extends  PythonBasis {
  "(" ClassFunctionParameters ")" ("->" returnType:TypeAnnotation)? ":" StatementBlock;
 
   ClassFunctionParameters = (FunctionParameter || ",")* trailingComma:","?;
-
-  ClassAttributes implements ClassStatement <300> = VariableDeclaration STATEMENT_END;
 
   ClassCommentStatement implements ClassStatement = MultiLineStringLiteral STATEMENT_END;
 
