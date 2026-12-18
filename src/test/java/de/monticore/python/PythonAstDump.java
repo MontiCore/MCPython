@@ -664,9 +664,8 @@ public class PythonAstDump {
       case ASTEllipsisLiteral l -> "Ellipsis";
       case ASTMultiLineStringLiteral l -> string(l.isPresentStringModifier() ? l.getStringModifier()
           : null);
-      case ASTMultiLineFStringLiteral l -> "FStr";
-      case ASTStringLiteralPython l -> l.isPresentFsource() ? "FStr" : string(l
-          .isPresentStringModifier() ? l.getStringModifier() : null);
+      case ASTStringLiteralPython l -> string(l.isPresentStringModifier() ? l.getStringModifier()
+          : null);
       case ASTStringsLiteralPython l -> strings(l);
       case ASTTupleLiteral l -> node("Tuple", list(l.getVariableInitList(), i -> expression(init(
           i))));
@@ -721,15 +720,53 @@ public class PythonAstDump {
     return prefix.contains("b") ? "Bytes" : "Str";
   }
   
-  /** Adjacent strings are one string, and an f-string if one of them is. */
+  /**
+   * Adjacent strings are one string, and an f-string (t-string) if one of them is. Of an f-string
+   * only the fields are compared, CPython merges adjacent texts.
+   */
   protected String strings(ASTStringsLiteralPython strings) {
     List<String> kinds = new ArrayList<>();
     strings.getStringLiteralPythonList().forEach(s -> kinds.add(literal(s)));
     strings.getMultiLineStringLiteralList().forEach(s -> kinds.add(literal(s)));
-    strings.getMultiLineFStringLiteralList().forEach(s -> kinds.add(literal(s)));
-    strings.getFStringPythonList().forEach(s -> kinds.add("FStr"));
-    return List.of("FStr", "TStr", "Bytes").stream().filter(kinds::contains).findFirst().orElse(
-        "Str");
+    List<String> fields = new ArrayList<>();
+    for (ASTFStringLiteral f : strings.getFStringLiteralList()) {
+      boolean template = f.getStart().toLowerCase().replace("r", "").startsWith("t");
+      kinds.add(template ? "TStr" : "FStr");
+      fields.addAll(fields(f.getFStringPartList(), template));
+    }
+    if (kinds.contains("TStr")) {
+      return node("TStr", list(fields));
+    }
+    if (kinds.contains("FStr")) {
+      return node("FStr", list(fields));
+    }
+    return kinds.contains("Bytes") ? "Bytes" : "Str";
+  }
+  
+  protected List<String> fields(List<ASTFStringPart> parts, boolean template) {
+    List<String> result = new ArrayList<>();
+    for (ASTFStringPart part : parts) {
+      if (part instanceof ASTFStringField field) {
+        result.add(field(field, template));
+      }
+    }
+    return result;
+  }
+  
+  /** {x!r:>10} is FormattedValue(x, 114, FStr([])), with the code point of the conversion. */
+  protected String field(ASTFStringField field, boolean template) {
+    String value = expressionList(field.getExpressionList());
+    int conversion = -1;
+    if (field.isPresentConversion()) {
+      conversion = field.getConversion().charAt(0);
+    }
+    else if (field.isSelfDocumenting() && !field.isSpec()) {
+      conversion = 'r'; // {x=} is repr(x), unless there is a format spec
+    }
+    String spec = field.isSpec() ? node("FStr", list(fields(field.getFStringPartList(), template)))
+        : NONE;
+    return node(template ? "Interpolation" : "FormattedValue", value, String.valueOf(conversion),
+        spec);
   }
   
 }

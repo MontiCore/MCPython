@@ -153,7 +153,7 @@ grammar Python extends  PythonBasis {
   GroupPattern implements Pattern <130> = "(" Pattern ")";
   SequencePattern implements Pattern <100> = "[" (Pattern || ",")* trailingComma:","? "]"
                                             | paren:"(" (Pattern || ",")* trailingComma:","? ")";
-  MappingPattern implements Pattern <100> = "{" (MappingPatternEntry || ",")* trailingComma:","? "}";
+  MappingPattern implements Pattern <100> = LBrace (MappingPatternEntry || ",")* trailingComma:","? RBrace;
   interface MappingPatternEntry;
   KeyPatternEntry implements MappingPatternEntry = key:Pattern ":" value:Pattern;
   DoubleStarPatternEntry implements MappingPatternEntry = "**" Name;

@@ -36,7 +36,6 @@ grammar PythonBasis extends MultilineString,
   // === string tokens for python ===
   //Often (mis)used as a multiline comment but can also be used as a string literal, thus we can not skip it
   token MultiLineStringToken = ((("\'\'\'") .*? ("\'\'\'")) | ((DoubleQuoteMultilineStringDelimiter .*? DoubleQuoteMultilineStringDelimiter)));
-  token MultiLineFStringToken = (('f'|'F') ("\'\'\'") .*? ("\'\'\'")) |((DoubleQuoteMultilineFStringDelimiter .*? DoubleQuoteMultilineStringDelimiter));
 
   //Double quoted Strings "Text"
   token String = '"' (StringDQCharactersPython)? '"' : {setText(getText().substring(1, getText().length() - 1));};
@@ -57,21 +56,46 @@ grammar PythonBasis extends MultilineString,
   //Escape in strings "\n"
   fragment token PythonEscapeSequence = '\\' .;
 
-  //Double and single quoted strings with an f modifier f'text1{exp}text2', separate definition to allow more expressions.
-  token FSQStringPython
-    = ('f'|'F') '\'' (StringFSQCharactersPython)? '\'' : {setText(getText().substring(1, getText().length() - 1));};
-  token FDQStringPython
-    = ('f'|'F') '"' (StringFDQCharactersPython)? '"' : {setText(getText().substring(1, getText().length() - 1));};
+  // === f-strings and t-strings (PEP 701, PEP 750) ===
+  // Lexer modes as in CPython 3.12: the text of a string is one mode per kind of quote, a replacement field "{…}"
+  // switches back to the default mode, a format spec after ":" is a mode of its own. Every brace of the default mode
+  // keeps the mode stack balanced (LBrace, RBrace). See the pattern lexing/lexer-modes of language-design.
+  fragment token FPrefix = ('f'|'F'|'t'|'T') | ('r'|'R') ('f'|'F'|'t'|'T') | ('f'|'F'|'t'|'T') ('r'|'R');
+  token FStartTDQ = FPrefix '"' '"' '"' : -> pushMode(FTDQ);
+  token FStartTSQ = FPrefix '\'' '\'' '\'' : -> pushMode(FTSQ);
+  token FStartDQ = FPrefix '"' : -> pushMode(FDQ);
+  token FStartSQ = FPrefix '\'' : -> pushMode(FSQ);
 
-  fragment token StringFSQCharactersPython
-    = (StringFSQCharacterPython)+;
-  fragment token StringFDQCharactersPython
-    = (StringFDQCharacterPython)+;
+  // \N{name} is a character, a backslash before a brace is text and the brace opens a field
+  fragment token FEscape = '\\' 'N' '{' (~'}')* '}' | '\\' ~('{' | '}') | '\\';
 
-  fragment token StringFSQCharacterPython
-    = ~ ('\''| '\\')| PythonEscapeSequence;
-  fragment token StringFDQCharacterPython
-    = ~ ('"'| '\\') | PythonEscapeSequence;
+  token FTextSQ(FSQ) = (~('\'' | '{' | '}' | '\\' | '\n' | '\r') | FEscape | '{' '{' | '}' '}')+;
+  token FOpenSQ(FSQ) = '{' : -> pushMode(DEFAULT_MODE);
+  token FEndSQ(FSQ) = '\'' : -> popMode;
+
+  token FTextDQ(FDQ) = (~('"' | '{' | '}' | '\\' | '\n' | '\r') | FEscape | '{' '{' | '}' '}')+;
+  token FOpenDQ(FDQ) = '{' : -> pushMode(DEFAULT_MODE);
+  token FEndDQ(FDQ) = '"' : -> popMode;
+
+  // one or two quotes are text in a triple quoted string, three end it (longest match)
+  token FTextTSQ(FTSQ) = (~('\'' | '{' | '}' | '\\') | FEscape | '{' '{' | '}' '}')+;
+  token FQuoteTSQ(FTSQ) = '\'' '\''?;
+  token FOpenTSQ(FTSQ) = '{' : -> pushMode(DEFAULT_MODE);
+  token FEndTSQ(FTSQ) = '\'' '\'' '\'' : -> popMode;
+
+  token FTextTDQ(FTDQ) = (~('"' | '{' | '}' | '\\') | FEscape | '{' '{' | '}' '}')+;
+  token FQuoteTDQ(FTDQ) = '"' '"'?;
+  token FOpenTDQ(FTDQ) = '{' : -> pushMode(DEFAULT_MODE);
+  token FEndTDQ(FTDQ) = '"' '"' '"' : -> popMode;
+
+  // the lexer switches to FSPEC at a ":" on the top level of a field (nextToken), the "}" ends the spec and the field
+  // line breaks are valid in the spec of a triple quoted string
+  token FSpecText(FSPEC) = (~('{' | '}'))+;
+  token FOpenSpec(FSPEC) = '{' : -> pushMode(DEFAULT_MODE);
+  token FSpecEnd(FSPEC) = '}' : -> popMode;
+
+  token LBrace = '{' : -> pushMode(DEFAULT_MODE);
+  token RBrace = '}' : -> popMode;
 
   // === number tokens for python ===
 
@@ -97,25 +121,27 @@ grammar PythonBasis extends MultilineString,
   TupleLiteral implements Literal = "(" ")"
                                   | "(" VariableInit "," ")"
                                   | "(" VariableInit ("," VariableInit)+ ","? ")" ;
-  DictLiteral implements Literal = "{" (DictEntry || ",")* trailingComma:","? "}" ;
-  SetLiteral implements Literal = "{" (Expression || ",")* ","? "}" ;
+  DictLiteral implements Literal = LBrace (DictEntry || ",")* trailingComma:","? RBrace ;
+  SetLiteral implements Literal = LBrace (Expression || ",")* ","? RBrace ;
 
   DictEntry = key:VariableInit ":" value:VariableInit | SpreadMappingExpression;
 
   //Literals and helper-definitions regarding Strings
   MultiLineStringLiteral implements Literal = (StringModifier)? MultiLineStringToken;
-  MultiLineFStringLiteral implements Literal = (StringModifier)? MultiLineFStringToken;
 
-  StringLiteralPython implements Literal =
-          (
-              StringModifier?
-              (sourceStrPy:StringPython | sourceStr:String)
-          )
-          | fsource: FStringPython;
+  StringLiteralPython implements Literal = StringModifier? (sourceStrPy:StringPython | sourceStr:String);
 
-  StringsLiteralPython implements Literal <200> = (StringLiteralPython | MultiLineStringLiteral | MultiLineFStringLiteral | FStringPython)+;
+  StringsLiteralPython implements Literal <200> = (StringLiteralPython | MultiLineStringLiteral | FStringLiteral)+;
 
-  FStringPython = FSQStringPython | FDQStringPython;
+  // f"a{x!r:>{width}}b", t"…" alike: text and replacement fields
+  FStringLiteral = (start:FStartSQ | start:FStartDQ | start:FStartTSQ | start:FStartTDQ) FStringPart*
+                   (FEndSQ | FEndDQ | FEndTSQ | FEndTDQ);
+  interface FStringPart;
+  FStringText implements FStringPart = text:FTextSQ | text:FTextDQ | text:FTextTSQ | text:FTextTDQ
+                                     | text:FQuoteTSQ | text:FQuoteTDQ | text:FSpecText;
+  // {x=}, {x!r}, {x:>10}; the "}" is an RBrace, or an FSpecEnd after a format spec
+  FStringField implements FStringPart = (FOpenSQ | FOpenDQ | FOpenTSQ | FOpenTDQ | FOpenSpec) ExpressionList
+      selfDocumenting:["="]? ("!" conversion:Name)? (spec:[":"] FStringPart*)? (RBrace | FSpecEnd);
   StringModifier = /*{cmpTokenRegEx(1, "(r|b|u|R|B|U)+")}?*/ type:Name;
 
   BooleanLiteral implements Literal = source:["True" | "False"];
@@ -225,8 +251,8 @@ grammar PythonBasis extends MultilineString,
   // (GeneratorArgument). Without them it would be an operator and take the "for" of the surrounding comprehension.
   ListComprehensionExpression implements Expression = "[" Expression ComprehensionFor+ "]";
   // before the set, because **a is also two stars
-  DictComprehensionExpression implements Expression = "{" DictEntry ComprehensionFor+ "}";
-  SetComprehensionExpression implements Expression = "{" Expression ComprehensionFor+ "}";
+  DictComprehensionExpression implements Expression = LBrace DictEntry ComprehensionFor+ RBrace;
+  SetComprehensionExpression implements Expression = LBrace Expression ComprehensionFor+ RBrace;
   GeneratorExpression implements Expression = "(" Expression ComprehensionFor+ ")";
 
   // the iterable is a disjunction in CPython: [x for x in a, b] is invalid, [x for x in (a, b)] is not
@@ -281,6 +307,63 @@ grammar PythonBasis extends MultilineString,
   GeneratorArgument implements Argument <10> = Expression ComprehensionFor+;
 
   concept antlr {
+    lexerjava {
+      // per open replacement field, innermost last: the depth of the brackets in it, to find the ":" of a format spec
+      private final java.util.ArrayList<Integer> fieldDepths = new java.util.ArrayList<>();
+
+      // a stray "}" must be a syntax error, not an EmptyStackException
+      @Override
+      public int popMode() {
+        return _modeStack.isEmpty() ? DEFAULT_MODE : super.popMode();
+      }
+
+      @Override
+      public org.antlr.v4.runtime.Token nextToken() {
+        org.antlr.v4.runtime.Token next = super.nextToken();
+        int type = next.getType();
+        int last = fieldDepths.size() - 1;
+        if (type == FOpenSQ || type == FOpenDQ || type == FOpenTSQ || type == FOpenTDQ || type == FOpenSpec) {
+          fieldDepths.add(0);
+        }
+        else if (type == FSpecEnd) {
+          // the token left the spec, the field ends as well
+          popMode();
+          if (last >= 0) {
+            fieldDepths.remove(last);
+          }
+        }
+        // brackets and ":" are tokens of the default mode only
+        else if (last >= 0) {
+          int depth = fieldDepths.get(last);
+          if (type == LPAREN || type == LBRACK || type == LBrace) {
+            fieldDepths.set(last, depth + 1);
+          }
+          else if (type == RPAREN || type == RBRACK) {
+            fieldDepths.set(last, depth - 1);
+          }
+          else if (type == RBrace && depth == 0) {
+            fieldDepths.remove(last);
+          }
+          else if (type == RBrace) {
+            fieldDepths.set(last, depth - 1);
+          }
+          else if (type == COLON && depth == 0) {
+            pushMode(FSPEC);
+          }
+          // {x:=5} is x with the spec "=5", as in CPython: the ":" of ":=" starts the spec
+          else if (type == COLONEQUALS && depth == 0) {
+            org.antlr.v4.runtime.CommonToken colon = (org.antlr.v4.runtime.CommonToken) next;
+            colon.setType(COLON);
+            colon.setText(":");
+            colon.setStopIndex(colon.getStartIndex());
+            _input.seek(colon.getStartIndex() + 1);
+            setCharPositionInLine(getCharPositionInLine() - 1);
+            pushMode(FSPEC);
+          }
+        }
+        return next;
+      }
+    }
     parserjava {
       /**
        * Whether the expression being parsed is directly the target of a for statement or comprehension, not nested in

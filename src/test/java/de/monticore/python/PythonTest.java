@@ -32,7 +32,9 @@ public class PythonTest extends AbstractPythonTest {
   
   @Test
   public void parseTemplateString() {
-    parseModelFromStringAndExpectSuccess("f\"test {}\"\n");
+    parseModelFromStringAndExpectSuccess("f\"test {x}\"\n");
+    // CPython: f-string: valid expression required before '}'
+    parseModelFromStringAndExpectFail("f\"test {}\"\n");
   }
   
   @Test

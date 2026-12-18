@@ -95,24 +95,82 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
   }
   
   /**
-   * Prints an f-string with its prefix and its quotes. The generated printer printed only the
-   * text of the token, from which the lexer removes the f and the closing quote (f'ab' was printed
-   * as 'ab)).
+   * Prints an f-string or t-string. The text is printed as it is, without the space the generated
+   * printer adds after every token, which would change the string.
    */
   @Override
-  public void handle(de.monticore.pythonbasis._ast.ASTFStringPython node) {
+  public void handle(de.monticore.pythonbasis._ast.ASTFStringLiteral node) {
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPreComments(node, getPrinter());
     }
-    if (node.isPresentFSQStringPython()) {
-      getPrinter().print("f" + node.getFSQStringPython() + "\'" + " ");
-    }
-    else if (node.isPresentFDQStringPython()) {
-      getPrinter().print("f" + node.getFDQStringPython() + "\" ");
-    }
+    String start = node.getStart();
+    getPrinter().print(start);
+    node.getFStringPartList().forEach(p -> p.accept(getTraverser()));
+    // the closing quotes are the opening ones without the prefix
+    getPrinter().print(start.replaceAll("^[a-zA-Z]+", "") + " ");
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());
     }
+  }
+  
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTFStringText node) {
+    getPrinter().print(node.getText());
+  }
+  
+  /**
+   * Prints a replacement field. A space follows the "{", as "{{" would be a brace in the text if
+   * the field starts with a set or dict.
+   */
+  @Override
+  public void handle(de.monticore.pythonbasis._ast.ASTFStringField node) {
+    getPrinter().print("{");
+    de.monticore.expressions.expressionsbasis._ast.ASTExpression first = node.getExpressionList()
+        .getExpression(0);
+    // the text of {x=} is part of the value, so only there the space is left out where possible
+    if (!node.isSelfDocumenting() || startsWithBrace(first)) {
+      getPrinter().print(" ");
+    }
+    node.getExpressionList().accept(getTraverser());
+    // without the space after the last token: the text of {x=} is part of the value
+    getPrinter().stripTrailing();
+    if (node.isSelfDocumenting()) {
+      getPrinter().print("=");
+    }
+    if (node.isPresentConversion()) {
+      getPrinter().print("!" + node.getConversion());
+    }
+    if (node.isSpec()) {
+      getPrinter().print(":");
+      node.getFStringPartList().forEach(p -> p.accept(getTraverser()));
+    }
+    getPrinter().stripTrailing();
+    getPrinter().print("}");
+  }
+  
+  protected boolean startsWithBrace(
+      de.monticore.expressions.expressionsbasis._ast.ASTExpression e) {
+    if (e instanceof de.monticore.expressions.expressionsbasis._ast.ASTLiteralExpression l) {
+      return l.getLiteral() instanceof de.monticore.pythonbasis._ast.ASTDictLiteral || l
+          .getLiteral() instanceof de.monticore.pythonbasis._ast.ASTSetLiteral;
+    }
+    if (e instanceof de.monticore.pythonbasis._ast.ASTInfixExpression infix) {
+      return startsWithBrace(infix.getLeft());
+    }
+    if (e instanceof de.monticore.pythonbasis._ast.ASTIndexExpression index) {
+      return startsWithBrace(index.getExpression());
+    }
+    if (e instanceof de.monticore.pythonbasis._ast.ASTCallExpression call) {
+      return startsWithBrace(call.getExpression());
+    }
+    if (e instanceof de.monticore.pythonbasis._ast.ASTFieldAccessExpression access) {
+      return startsWithBrace(access.getExpression());
+    }
+    if (e instanceof de.monticore.pythonbasis._ast.ASTConditionalExpression conditional) {
+      return startsWithBrace(conditional.getThenExpression());
+    }
+    return e instanceof de.monticore.pythonbasis._ast.ASTDictComprehensionExpression
+        || e instanceof de.monticore.pythonbasis._ast.ASTSetComprehensionExpression;
   }
   
   /**
@@ -138,10 +196,6 @@ public class PythonBasisPrettyPrinter extends PythonBasisPrettyPrinterTOP {
         getPrinter().print("\"" + node.getSourceStr() + "\"" + " ");
         
       }
-    }
-    else if (node.isPresentFsource() && !(node.isPresentStringModifier() || hasSource)) {
-      node.getFsource().accept(getTraverser());
-      
     }
     if (this.isPrintComments()) {
       de.monticore.prettyprint.CommentPrettyPrinter.printPostComments(node, getPrinter());

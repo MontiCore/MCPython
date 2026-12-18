@@ -32,11 +32,14 @@ public class StateBasedWhitespacePreprocessingTokenSource {
       List<Integer> indents, List<Integer> emptyLines, Lexer delegate, Token eolTokenProto,
       Token incIndentTokenProto, Token decIndentTokenProto,
       PreprocessingTokens preprocessingTokens) {
-    this.openingParens = List.of(preprocessingTokens.lparenTokenType,
-        preprocessingTokens.lCurlyParenTokenType, preprocessingTokens.lSquareParenTokenType);
+    // f-strings count as brackets, so that no line end is inserted in them or in their fields
+    this.openingParens = new ArrayList<>(List.of(preprocessingTokens.lparenTokenType,
+        preprocessingTokens.lCurlyParenTokenType, preprocessingTokens.lSquareParenTokenType));
+    this.openingParens.addAll(preprocessingTokens.fStringOpeningTokenTypes);
     
-    this.closingParens = List.of(preprocessingTokens.rparenTokenType,
-        preprocessingTokens.rCurlyParenTokenType, preprocessingTokens.rSquareParenTokenType);
+    this.closingParens = new ArrayList<>(List.of(preprocessingTokens.rparenTokenType,
+        preprocessingTokens.rCurlyParenTokenType, preprocessingTokens.rSquareParenTokenType));
+    this.closingParens.addAll(preprocessingTokens.fStringClosingTokenTypes);
     
     TokenFactory<?> tokenFactory = delegate.getTokenFactory();
     this.sensitiveProcessor = new WhitespaceSensitiveProcessor(source, indents, emptyLines,

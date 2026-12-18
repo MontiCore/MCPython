@@ -5,7 +5,8 @@ Usage: python ast_dumps.py <target folder> <sample folder>...
 
 The trees of a sample folder are written to <target folder>/<name of the sample folder>. One line
 per top-level statement: ClassName(field, ...), [...] for lists, - for a missing value.
-Left out: the context (Load/Store), the content of strings and f-strings, and type comments.
+Left out: the context (Load/Store), the content of strings and the text of f-strings, and type
+comments.
 """
 import ast
 import struct
@@ -46,10 +47,12 @@ def dump(node):
     if isinstance(node, ast.Constant):
         return constant(node.value)
     name = type(node).__name__
-    if name == "JoinedStr":
-        return "FStr"
-    if name == "TemplateStr":
-        return "TStr"
+    # only the fields of f-strings and t-strings: CPython merges adjacent texts
+    if name in ("JoinedStr", "TemplateStr"):
+        fields = [value for value in node.values if not isinstance(value, ast.Constant)]
+        return ("FStr" if name == "JoinedStr" else "TStr") + "(" + dump(fields) + ")"
+    if name == "Interpolation":  # without the source text of the expression
+        return f"Interpolation({dump(node.value)}, {node.conversion}, {dump(node.format_spec)})"
     if name == "MatchSingleton":
         return f"MatchSingleton({node.value})"
     fields = [dump(getattr(node, field, None)) for field in node._fields
