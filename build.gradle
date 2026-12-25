@@ -4,7 +4,7 @@ plugins {
   id "de.monticore.generator" version "$mc_version"
   id "maven-publish"
   id "com.gradleup.shadow" version "$shadow_plugin_version"
-  id 'org.ec4j.editorconfig' version "0.0.3"
+  id 'org.ec4j.editorconfig' version "$editorconfig_plugin_version"
   id 'de.se_rwth.codestyle' version "$mc_version" // SE code style (Spotless), see se-commons-codestyle
 }
 
@@ -31,7 +31,7 @@ dependencies {
   testImplementation "org.junit.jupiter:junit-jupiter-engine:$junit_version"
   testImplementation "org.junit.jupiter:junit-jupiter-params:$junit_version"
   testRuntimeOnly "org.junit.platform:junit-platform-launcher:$junit_version"
-  testImplementation "com.github.javaparser:javaparser-symbol-solver-core:3.14.11"
+  testImplementation "com.github.javaparser:javaparser-symbol-solver-core:$javaparser_version"
 }
 
 repositories {
